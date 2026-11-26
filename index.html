@@ -118,7 +118,7 @@
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
       <h3 class="">Initialize the browser backend</h3>
-      <p class="paragraph">Both Kotlin/JS and Kotlin/Wasm use the Ghostty WebAssembly engine. Serve the matching <code class="lang-kotlin">ghostty-vt.wasm</code> binary with your application. It is published with the <code class="lang-kotlin">ghostty-vt</code> classifier and <code class="lang-kotlin">wasm</code> extension on <code class="lang-kotlin">libghostty-js</code> and <code class="lang-kotlin">libghostty-wasm-js</code>. Await the loader in a coroutine before creating the first session.</p>
+      <p class="paragraph">The browser variants are published in a Kotlin Archive (<code class="lang-kotlin">.kar.xz</code>). Use Kotlin <code class="lang-kotlin">2.5.0-RC2</code> or newer for Kotlin/JS and Kotlin/Wasm builds. Both variants use the same Ghostty WebAssembly engine, published at <code class="lang-kotlin">io.github.xchacha20-poly1305:libghostty:&lt;version&gt;:ghostty-vt@wasm</code>. Serve the matching binary as <code class="lang-kotlin">ghostty-vt.wasm</code> or pass its URL to the loader. Await the loader in a coroutine before creating the first session.</p>
       <div class="sample-container">
         <pre><code class="block lang-kotlin" theme="idea">import io.github.xchacha20_poly1305.libghostty.GhosttyTerminalSession<br>import io.github.xchacha20_poly1305.libghostty.GhosttyWebAssembly<br><br>suspend fun createBrowserTerminal(): GhosttyTerminalSession {<br>    GhosttyWebAssembly.load(&quot;ghostty-vt.wasm&quot;)<br>    return GhosttyTerminalSession()<br>}</code></pre>
 <span class="copy-tooltip">
