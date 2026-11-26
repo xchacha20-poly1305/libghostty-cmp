@@ -2,6 +2,7 @@ import org.gradle.jvm.tasks.Jar
 import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.dokka.gradle.engine.plugins.DokkaHtmlPluginParameters
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPublicationFormat
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -73,6 +74,9 @@ subprojects {
         }
     }
     plugins.withId("com.vanniktech.maven.publish") {
+        extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
+            publishing.publicationFormat.set(KotlinPublicationFormat.KOTLIN_ARCHIVE)
+        }
         val projectLicense = rootProject.layout.projectDirectory.file("LICENSE")
         val ghosttyLicense = ghosttyLicense(project)
         tasks.withType<AbstractArchiveTask>().configureEach {

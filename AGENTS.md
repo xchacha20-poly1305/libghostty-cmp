@@ -106,7 +106,9 @@ storage and JVM synchronization; `skiaMain` shares text shaping, glyph fallback 
 JS/Wasm browsers and desktop. Keep Java imports out of commonMain. The browser ABI (`native/src/wasm.zig`) shares
 Session and snapshot logic with JNI; Session callbacks carry host-neutral contexts, never JNI types.
 `ghosttyWasm` participates in the prebuilt export. Browser apps must await GhosttyWebAssembly.load()
-before constructing a session. Both core browser publications attach the binary with classifier ghostty-vt / extension wasm.
+before constructing a session. Kotlin Archive (`.kar.xz`) combines the browser variants in the root publications of
+`:library` and `:library-compose`.
+The core root publication attaches a single shared binary with classifier `ghostty-vt` and extension `wasm`.
 
 `:demo-web:offlineZip` builds a static package that must open directly through file:// without a local server.
 Webpack adapts Skiko's loader before minification; the packager converts runtime assets into classic

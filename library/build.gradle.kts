@@ -134,7 +134,7 @@ artifacts.add(ghosttyWasmBinary.name, ghosttyNative.wasm.flatMap { it.outputDir.
     builtBy(ghosttyNative.wasm)
 }
 publishing {
-    publications.withType<MavenPublication>().matching { it.name == "wasmJs" || it.name == "js" }.configureEach {
+    publications.named<MavenPublication>("kotlinMultiplatform") {
         artifact(ghosttyNative.wasm.flatMap { it.outputDir.file("ghostty-vt.wasm") }) {
             classifier = "ghostty-vt"
             extension = "wasm"

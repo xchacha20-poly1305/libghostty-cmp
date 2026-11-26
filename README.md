@@ -133,10 +133,11 @@ val session = GhosttyTerminalSession()
 ```
 
 Alternatively, `GhosttyWebAssembly.initialize(bytes)` accepts cached/embedded binary bytes.
-The `libghostty-js` and `libghostty-wasm-js` Maven publications include the matching binary with classifier
-`ghostty-vt` and extension `wasm`. Bundle that binary with the library version you use; host
-resource loading is application-controlled. In this repository, the `ghosttyWasmBinary` Gradle
-configuration exposes it to the demo without depending on task names or build-directory paths.
+The JS and Wasm variants are published in a Kotlin Archive (`.kar.xz`). Use Kotlin `2.5.0-RC2` or newer
+for browser builds. Both variants share one downloadable engine at
+`io.github.xchacha20-poly1305:libghostty:<version>:ghostty-vt@wasm`. Bundle it with the matching library
+version as `ghostty-vt.wasm`, or pass its URL to `load()`. The demo uses the project's
+`ghosttyWasmBinary` Gradle configuration to access the same engine.
 
 Browser sessions run on the browser event loop. Keyboard encoding, text/IME input, ANSI colors,
 scrollback, selection, clipboard actions, resizing and OSC 8 links are supported. Kitty graphics,
