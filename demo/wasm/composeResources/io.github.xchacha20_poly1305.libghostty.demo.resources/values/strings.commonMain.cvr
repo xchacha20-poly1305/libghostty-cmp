@@ -2,6 +2,9 @@ version:0
 string|app_title|VGVybWluYWwgZGVtbw==
 string|clear_hint|Q2xlYXIgc2NyZWVuIMK3IEN0cmwrTA==
 string|clear|Q2xlYXI=
+string|copied|Q29waWVkIHRvIGNsaXBib2FyZA==
+string|copy_on_select_hint|QXV0b21hdGljYWxseSBjb3B5IHNlbGVjdGVkIHRleHQgdG8gdGhlIGNsaXBib2FyZA==
+string|copy_on_select|Q29weSBvbiBzZWxlY3Q=
 string|document_title|VGVybWluYWwgZGVtbyDCtyBHaG9zdHR5
 string|documentation|RG9jdW1lbnRhdGlvbg==
 string|error_prefix|VW5hYmxlIHRvIHN0YXJ0OiAlMSRz
