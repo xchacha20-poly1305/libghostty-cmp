@@ -6,6 +6,7 @@
     <string name="paste">粘贴</string>
     <string name="clear">清屏</string>
     <string name="copy_on_select">选中时复制</string>
+    <string name="copied">已复制到剪贴板</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>

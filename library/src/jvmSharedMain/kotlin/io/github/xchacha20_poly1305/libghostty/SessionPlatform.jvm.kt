@@ -12,3 +12,8 @@ internal actual fun fileUriPath(raw: String): String? = try {
 } catch (_: URISyntaxException) {
     raw.substring("file://".length).let { rest -> rest.indexOf('/').takeIf { it >= 0 }?.let(rest::substring) }
 }
+
+internal actual fun GhosttyClipboard.writeTextForProgram(text: String): Boolean {
+    setTextForProgram(text)
+    return true
+}

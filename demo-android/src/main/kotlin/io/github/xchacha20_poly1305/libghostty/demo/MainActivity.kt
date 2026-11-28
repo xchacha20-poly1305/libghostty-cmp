@@ -25,6 +25,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Switch
@@ -39,6 +42,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +61,10 @@ import io.github.xchacha20_poly1305.libghostty.compose.GhosttyJumpToBottomButton
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyScrollIndicator
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyTerminal
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyTerminalState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,10 +128,15 @@ private fun DemoApp(onThemeChanged: (Boolean) -> Unit) {
         )
     }
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        val snackbarHostState = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        var snackbarJob by remember { mutableStateOf<Job?>(null) }
+        val copiedMessage = stringResource(R.string.copied)
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding(),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(R.string.app_name)) },
@@ -220,6 +233,25 @@ private fun DemoApp(onThemeChanged: (Boolean) -> Unit) {
                         state = state,
                         theme = theme,
                         darkColorScheme = dark,
+                        onCopied = { _, _ ->
+                            snackbarJob?.cancel()
+                            snackbarJob = scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val autoDismiss = launch {
+                                    delay(2000.milliseconds)
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                }
+                                try {
+                                    snackbarHostState.showSnackbar(
+                                        message = copiedMessage,
+                                        withDismissAction = true,
+                                        duration = SnackbarDuration.Indefinite,
+                                    )
+                                } finally {
+                                    autoDismiss.cancel()
+                                }
+                            }
+                        },
                     )
                     GhosttyScrollIndicator(
                         state,

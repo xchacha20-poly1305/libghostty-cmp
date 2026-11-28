@@ -60,6 +60,7 @@ internal class TerminalController(
     lateinit var haptics: HapticFeedback
     lateinit var textToolbar: TextToolbar
     var onFinishedSessionKey: () -> Unit = {}
+    var onCopied: ((text: String, source: GhosttyCopySource) -> Unit)? = null
 
     /** Shows the software keyboard; set by the platform input modifier while it is attached. */
     var showSoftwareKeyboard: () -> Unit = {}
@@ -221,6 +222,10 @@ internal class TerminalController(
 
     override fun requestClipboardRead(respond: (approved: Boolean) -> Unit) {
         state.dialogRequest = GhosttyTerminalState.DialogRequest.ClipboardRead(respond)
+    }
+
+    override fun onClipboardWritten(text: String) {
+        onCopied?.invoke(text, GhosttyCopySource.PROGRAM)
     }
 
     // Frames
@@ -495,9 +500,14 @@ internal class TerminalController(
         }
     }
 
+    private fun copyToClipboard(text: String, source: GhosttyCopySource) {
+        clipboard.setText(text)
+        onCopied?.invoke(text, source)
+    }
+
     fun copySelection() {
         val text = session?.withTerminal { it.selectionText() } ?: return
-        clipboard.setText(text)
+        copyToClipboard(text, GhosttyCopySource.SELECTION)
         clearSelection()
     }
 
@@ -506,7 +516,7 @@ internal class TerminalController(
             return
         }
         val text = session?.withTerminal { it.selectionText() } ?: return
-        clipboard.setText(text)
+        copyToClipboard(text, GhosttyCopySource.COPY_ON_SELECT)
     }
 
     // Selection
@@ -722,7 +732,7 @@ internal class TerminalController(
         state.dialogRequest = GhosttyTerminalState.DialogRequest.LinkMenu(
             url,
             openLink = { uriHandler.openUri(url) },
-            copyUrl = { clipboard.setText(url) },
+            copyUrl = { copyToClipboard(url, GhosttyCopySource.LINK) },
         )
     }
 

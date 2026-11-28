@@ -27,6 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
@@ -45,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xchacha20_poly1305.libghostty.GhosttyTheme
+import io.github.xchacha20_poly1305.libghostty.compose.GhosttyCopySource
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyDialogs
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyExtraKeysBar
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyTerminal
@@ -66,6 +71,7 @@ import io.github.xchacha20_poly1305.libghostty.demo.resources.Res
 import io.github.xchacha20_poly1305.libghostty.demo.resources.app_title
 import io.github.xchacha20_poly1305.libghostty.demo.resources.clear
 import io.github.xchacha20_poly1305.libghostty.demo.resources.clear_hint
+import io.github.xchacha20_poly1305.libghostty.demo.resources.copied
 import io.github.xchacha20_poly1305.libghostty.demo.resources.copy_on_select
 import io.github.xchacha20_poly1305.libghostty.demo.resources.copy_on_select_hint
 import io.github.xchacha20_poly1305.libghostty.demo.resources.document_title
@@ -94,10 +100,14 @@ import io.github.xchacha20_poly1305.libghostty.demo.resources.theme_system
 import io.github.xchacha20_poly1305.libghostty.demo.shared.DemoTerminal
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.w3c.dom.url.URL
+import kotlin.time.Duration.Companion.milliseconds
 
 private val AdwaitaBlue = Color(0xFF3584E4)
 private const val SOURCE_URL = "https://github.com/xchacha20-poly1305/libghostty-cmp"
@@ -176,6 +186,10 @@ private fun DemoApp(preferences: DemoPreferences, runtime: DemoRuntime, dark: Bo
     } else {
         AdwaitaLight
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var snackbarJob by remember { mutableStateOf<Job?>(null) }
+    val copiedMessage = stringResource(Res.string.copied)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 650.dp
         val horizontal = if (maxWidth > 1368.dp) {
@@ -206,6 +220,25 @@ private fun DemoApp(preferences: DemoPreferences, runtime: DemoRuntime, dark: Bo
                     runtime = runtime,
                     theme = ghosttyTheme,
                     dark = dark,
+                    onCopied = { _, _ ->
+                        snackbarJob?.cancel()
+                        snackbarJob = scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val autoDismiss = launch {
+                                delay(2000.milliseconds)
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                            }
+                            try {
+                                snackbarHostState.showSnackbar(
+                                    message = copiedMessage,
+                                    withDismissAction = true,
+                                    duration = SnackbarDuration.Indefinite,
+                                )
+                            } finally {
+                                autoDismiss.cancel()
+                            }
+                        }
+                    },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
                 if (!compact) {
@@ -214,6 +247,12 @@ private fun DemoApp(preferences: DemoPreferences, runtime: DemoRuntime, dark: Bo
             }
             if (compact) GhosttyExtraKeysBar(runtime.state)
         }
+        SnackbarHost(
+            snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp),
+        )
         GhosttyDialogs(runtime.state)
     }
 }
@@ -438,6 +477,7 @@ private fun DemoTerminalWindow(
     runtime: DemoRuntime,
     theme: GhosttyTheme,
     dark: Boolean,
+    onCopied: (String, GhosttyCopySource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val background = Color(if (dark) 0xFF1C1C1F else 0xFFFFFFFF)
@@ -490,6 +530,7 @@ private fun DemoTerminalWindow(
                 fontFamily = runtime.fontFamily,
                 fontSize = 15.sp,
                 contentPadding = PaddingValues(18.dp),
+                onCopied = onCopied,
             )
         }
     }

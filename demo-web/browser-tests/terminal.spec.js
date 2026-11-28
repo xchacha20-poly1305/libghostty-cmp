@@ -192,13 +192,41 @@ test('paste confirmation follows bracketed mode and sends only approved text', a
 });
 
 test('OSC 52 clipboard writes require confirmation', async ({page}) => {
-  const dialog = page.waitForEvent('dialog');
-  const typing = command(page, 'echo -e "\\e]52;c;SGVsbG8=\\x07"');
-  const prompt = await dialog;
-  expect(prompt.type()).toBe('confirm');
-  expect(prompt.message()).toContain('replace your clipboard');
-  await prompt.dismiss();
-  await typing;
+  await page.evaluate(() => {
+    globalThis.clipboardWrites = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: text => {
+          globalThis.clipboardWrites.push(text);
+          return Promise.resolve();
+        },
+        readText: () => Promise.resolve(''),
+      },
+    });
+  });
+  const copiedFeedback = page.getByText('Copied to clipboard', {exact: true});
+
+  const firstDialog = page.waitForEvent('dialog');
+  const firstTyping = command(page, 'echo -e "\\e]52;c;SGVsbG8=\\x07"');
+  const firstPrompt = await firstDialog;
+  expect(firstPrompt.type()).toBe('confirm');
+  expect(firstPrompt.message()).toContain('replace your clipboard');
+  await firstPrompt.dismiss();
+  await firstTyping;
+  expect(await page.evaluate(() => globalThis.clipboardWrites)).toEqual([]);
+  await expect(copiedFeedback).toBeHidden();
+
+  const secondDialog = page.waitForEvent('dialog');
+  const secondTyping = command(page, 'echo -e "\\e]52;c;SGVsbG8=\\x07"');
+  const secondPrompt = await secondDialog;
+  expect(secondPrompt.type()).toBe('confirm');
+  expect(secondPrompt.message()).toContain('replace your clipboard');
+  await secondPrompt.accept();
+  await secondTyping;
+  await expect.poll(() => page.evaluate(() => globalThis.clipboardWrites)).toEqual(['Hello']);
+  await expect(copiedFeedback).toBeVisible();
+
   await command(page, 'echo still running');
   await expect(screen(page)).toHaveAttribute('aria-label', /\nstill running\n/);
 });
@@ -367,6 +395,7 @@ test('copy on select toggle copies on release and keeps selection active', async
 
   const toggle = chromeButton(page, /^Copy on select$/);
   await expect(toggle).toBeVisible();
+  const copiedFeedback = page.getByText('Copied to clipboard', {exact: true});
 
   const box = await screen(page).boundingBox();
   const dimensions = (await size(page).textContent()).match(/(\d+)\s*×\s*(\d+)/);
@@ -382,6 +411,7 @@ test('copy on select toggle copies on release and keeps selection active', async
   await page.mouse.move(endX, rowY, {steps: 5});
   await page.mouse.up();
   expect(await page.evaluate(() => globalThis.clipboardWrites)).toEqual([]);
+  await expect(copiedFeedback).toBeHidden();
 
   // Clear previous selection by clicking empty space.
   await page.mouse.click(box.x + 18 + 20 * cellWidth, rowY);
@@ -395,6 +425,7 @@ test('copy on select toggle copies on release and keeps selection active', async
   expect(await page.evaluate(() => globalThis.clipboardWrites)).toEqual([]);
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => globalThis.clipboardWrites)).toEqual(['copy_target']);
+  await expect(copiedFeedback).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('copy-on-select-desktop.png')});
 
   // Double-click word selection also copies on release.
@@ -419,4 +450,59 @@ test('copy on select toggle copies on release and keeps selection active', async
     'copy_target',
     'copy_target',
   ]);
+});
+
+test('context menu copy shows copied feedback', async ({page}, testInfo) => {
+  await clickChrome(page, /^Clear$/);
+  await command(page, 'echo explicit_copy');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\nexplicit_copy\n/);
+
+  await page.evaluate(() => {
+    globalThis.clipboardWrites = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: text => {
+          globalThis.clipboardWrites.push(text);
+          return Promise.resolve();
+        },
+        readText: () => Promise.resolve(''),
+      },
+    });
+  });
+
+  const copiedFeedback = page.getByText('Copied to clipboard', {exact: true});
+  const box = await screen(page).boundingBox();
+  const dimensions = (await size(page).textContent()).match(/(\d+)\s*×\s*(\d+)/);
+  const cellWidth = (box.width - 36) / Number(dimensions[1]);
+  const cellHeight = (box.height - 36) / Number(dimensions[2]);
+  const startX = box.x + 18 + 0.5 * cellWidth;
+  const endX = box.x + 18 + 12.5 * cellWidth;
+  const rowY = box.y + 18 + 1.5 * cellHeight;
+
+  await page.mouse.move(startX, rowY);
+  await page.mouse.down();
+  await page.mouse.move(endX, rowY, {steps: 5});
+  await page.mouse.up();
+  expect(await page.evaluate(() => globalThis.clipboardWrites)).toEqual([]);
+  await expect(copiedFeedback).toBeHidden();
+
+  const viewport = page.viewportSize();
+  const snackbarClip = {
+    x: Math.floor(viewport.width / 2 - 200),
+    y: viewport.height - 96,
+    width: 400,
+    height: 96,
+  };
+  const beforeCopy = await page.screenshot({clip: snackbarClip});
+
+  await page.mouse.click(box.x + 18 + 5 * cellWidth, rowY, {button: 'right'});
+  const copyMenuItem = page.getByText('Copy', {exact: true});
+  await expect(copyMenuItem).toBeVisible();
+  const copyBox = await copyMenuItem.boundingBox();
+  await page.mouse.click(copyBox.x + copyBox.width / 2, copyBox.y + copyBox.height / 2);
+  await expect.poll(() => page.evaluate(() => globalThis.clipboardWrites)).toEqual(['explicit_copy']);
+  // Compose Web's closed DropdownMenu popup keeps the DOM a11y tree on its items while the Snackbar renders on canvas.
+  await expect.poll(async () => (await page.screenshot({clip: snackbarClip})).equals(beforeCopy)).toBe(false);
+  await page.screenshot({path: testInfo.outputPath('copy-feedback.png')});
 });

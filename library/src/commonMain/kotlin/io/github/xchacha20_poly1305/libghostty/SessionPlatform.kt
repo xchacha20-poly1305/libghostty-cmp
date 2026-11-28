@@ -5,3 +5,5 @@ internal expect class SessionLock() {
 }
 
 internal expect fun fileUriPath(raw: String): String?
+
+internal expect fun GhosttyClipboard.writeTextForProgram(text: String): Boolean

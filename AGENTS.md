@@ -124,3 +124,5 @@ Pages Playwright tests for JS and Wasm in Chromium, Firefox and WebKit. Run `mak
 then `npm ci`, `npx playwright install` and `npm test` from `demo-web/browser-tests` for the
 full suite, including the standalone ZIP tests for keyboard input, IME, clear-button focus,
 completion, Unicode/emoji, paste and resizing. Preserve reports, screenshots and failure traces.
+For faster local runs and concise output, pass `--workers=<N>`, `--reporter=dot`, and filter `[WebServer]`
+lines (for example, `npx playwright test --workers=6 --reporter=dot 2>&1 | grep -v '^\[WebServer\]'`).

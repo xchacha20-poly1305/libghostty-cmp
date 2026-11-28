@@ -55,9 +55,15 @@ public class GhosttyBrowserClipboard(
      * @since 0.5.0
      */
     override fun setTextForProgram(text: String) {
-        if (approveProgramWrite(text)) {
-            setText(text)
+        trySetTextForProgram(text)
+    }
+
+    internal fun trySetTextForProgram(text: String): Boolean {
+        if (!approveProgramWrite(text)) {
+            return false
         }
+        setText(text)
+        return true
     }
 
     /**

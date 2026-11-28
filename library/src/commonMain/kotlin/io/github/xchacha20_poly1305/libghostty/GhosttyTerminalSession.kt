@@ -275,7 +275,9 @@ public class GhosttyTerminalSession(
 
     private fun scheduleOutputDispatch() {
         outputDispatchPending.store(true)
-        if (!outputDispatchScheduled.compareAndSet(false, true)) return
+        if (!outputDispatchScheduled.compareAndSet(expectedValue = false, newValue = true)) {
+            return
+        }
         mainScope.launch {
             try {
                 do {
@@ -302,9 +304,12 @@ public class GhosttyTerminalSession(
         }
         if (flags and GhosttyVt.EVENT_CLIPBOARD != 0) {
             val text = GhosttyVt.nativeTakeClipboard(handle)?.decodeToString()
-            if (!text.isNullOrEmpty()) {
+            val target = clipboard
+            if (!text.isNullOrEmpty() && target != null) {
                 try {
-                    clipboard?.setTextForProgram(text)
+                    if (target.writeTextForProgram(text)) {
+                        host?.onClipboardWritten(text)
+                    }
                 } catch (e: Exception) {
                     logError(TAG, "clipboard write failed", e)
                 }
@@ -358,7 +363,7 @@ public class GhosttyTerminalSession(
     internal fun readClipboardForProgram(granted: Boolean): ByteArray? {
         val clipboard = clipboard ?: return null
         if (!granted && !clipboardReadApproved) {
-            if (clipboardReadPromptPending.compareAndSet(false, true)) {
+            if (clipboardReadPromptPending.compareAndSet(expectedValue = false, newValue = true)) {
                 mainScope.launch {
                     val host = host
                     if (host == null) {

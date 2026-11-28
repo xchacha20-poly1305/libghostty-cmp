@@ -25,3 +25,11 @@ private fun decodeUriPath(text: String): String = try {
 internal actual fun logError(tag: String, message: String, error: Throwable?) {
     println("$tag: $message ${error?.message.orEmpty()}")
 }
+
+internal actual fun GhosttyClipboard.writeTextForProgram(text: String): Boolean {
+    if (this is GhosttyBrowserClipboard) {
+        return trySetTextForProgram(text)
+    }
+    setTextForProgram(text)
+    return true
+}

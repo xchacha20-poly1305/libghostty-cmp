@@ -6,6 +6,7 @@
     <string name="paste">Paste</string>
     <string name="clear">Clear</string>
     <string name="copy_on_select">Copy on select</string>
+    <string name="copied">Copied to clipboard</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>

@@ -8,6 +8,13 @@ public interface GhosttyTerminalHost {
     public fun onBell() {}
 
     /**
+     * Called on the main thread after a terminal program writes [text] to the clipboard via OSC 52.
+     *
+     * @since 0.5.2
+     */
+    public fun onClipboardWritten(text: String) {}
+
+    /**
      * Asks the user whether the running program may read the clipboard. [respond] must be called exactly once; an
      * approval lasts for the rest of the session.
      */

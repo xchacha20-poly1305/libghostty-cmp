@@ -52,6 +52,76 @@ class TerminalCopyOnSelectTest {
         assertFalse(controller.selectionActive)
     }
 
+    @Test
+    fun onCopiedFiresForAllCopySourcesWhenSet() = withController("hello world") { controller, copied ->
+        val notified = mutableListOf<Pair<String, GhosttyCopySource>>()
+        controller.onCopied = { text, source -> notified += text to source }
+
+        assertTrue(controller.selectWord(1, 0))
+        controller.copySelectionIfEnabled()
+        assertEquals(emptyList(), notified)
+
+        controller.state.copyOnSelectEnabled = true
+        controller.copySelectionIfEnabled()
+        assertEquals(listOf("hello" to GhosttyCopySource.COPY_ON_SELECT), notified)
+
+        controller.selectAll()
+        assertEquals(
+            listOf(
+                "hello" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.COPY_ON_SELECT,
+            ),
+            notified,
+        )
+
+        controller.copySelection()
+        assertEquals(
+            listOf(
+                "hello" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.SELECTION,
+            ),
+            notified,
+        )
+
+        controller.showLinkMenu("https://example.com")
+        val linkMenu = controller.state.dialogRequest as GhosttyTerminalState.DialogRequest.LinkMenu
+        linkMenu.copyUrl()
+        assertEquals(
+            listOf(
+                "hello" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.SELECTION,
+                "https://example.com" to GhosttyCopySource.LINK,
+            ),
+            notified,
+        )
+
+        controller.onClipboardWritten("from osc52")
+        assertEquals(
+            listOf(
+                "hello" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.COPY_ON_SELECT,
+                "hello world" to GhosttyCopySource.SELECTION,
+                "https://example.com" to GhosttyCopySource.LINK,
+                "from osc52" to GhosttyCopySource.PROGRAM,
+            ),
+            notified,
+        )
+        assertEquals(
+            listOf("hello", "hello world", "hello world", "https://example.com"),
+            copied,
+        )
+    }
+
+    @Test
+    fun copyingWithoutOnCopiedCallbackStillWritesClipboard() = withController("hello world") { controller, copied ->
+        controller.onCopied = null
+        assertTrue(controller.selectWord(1, 0))
+        controller.copySelection()
+        assertEquals(listOf("hello"), copied)
+    }
+
     private fun withController(
         output: String,
         block: (TerminalController, MutableList<String>) -> Unit,

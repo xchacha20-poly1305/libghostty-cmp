@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,7 +21,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +41,11 @@ import io.github.xchacha20_poly1305.libghostty.compose.GhosttyProgressIndicator
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyScrollIndicator
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyTerminal
 import io.github.xchacha20_poly1305.libghostty.compose.GhosttyTerminalState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.milliseconds
 
 fun main() {
     val terminalType = TerminalType.detect()
@@ -68,10 +77,36 @@ private fun runDemo(terminalType: String) = application {
                         copyOnSelectEnabled = true
                     }
                 }
+                val snackbarHostState = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+                var snackbarJob by remember { mutableStateOf<Job?>(null) }
                 Column(Modifier.fillMaxSize()) {
                     GhosttyProgressIndicator(session, Modifier.fillMaxWidth())
                     Box(Modifier.fillMaxSize()) {
-                        GhosttyTerminal(session, Modifier.fillMaxSize(), state = state)
+                        GhosttyTerminal(
+                            session,
+                            Modifier.fillMaxSize(),
+                            state = state,
+                            onCopied = { _, _ ->
+                                snackbarJob?.cancel()
+                                snackbarJob = scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val autoDismiss = launch {
+                                        delay(2000.milliseconds)
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                    }
+                                    try {
+                                        snackbarHostState.showSnackbar(
+                                            message = "Copied to clipboard",
+                                            withDismissAction = true,
+                                            duration = SnackbarDuration.Indefinite,
+                                        )
+                                    } finally {
+                                        autoDismiss.cancel()
+                                    }
+                                }
+                            },
+                        )
                         GhosttyScrollIndicator(
                             state,
                             modifier = Modifier
@@ -88,6 +123,12 @@ private fun runDemo(terminalType: String) = application {
                             session,
                             onRestart = { generation++ },
                             onClose = ::exitApplication,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(16.dp),
+                        )
+                        SnackbarHost(
+                            snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(16.dp),

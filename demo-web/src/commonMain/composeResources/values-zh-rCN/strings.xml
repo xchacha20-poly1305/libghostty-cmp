@@ -13,6 +13,7 @@
     <string name="clear_hint">清空屏幕 · Ctrl+L</string>
     <string name="copy_on_select">选中时复制</string>
     <string name="copy_on_select_hint">选中文本时自动复制到剪贴板</string>
+    <string name="copied">已复制到剪贴板</string>
     <string name="loading">正在加载终端…</string>
     <string name="error_prefix">无法启动：%1$s</string>
     <string name="terminal_heading">guest@ghostty: ~</string>

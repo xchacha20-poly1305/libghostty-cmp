@@ -73,6 +73,54 @@ public fun GhosttyTerminal(
     onFontSizeChanged: (TextUnit) -> Unit = {},
     onFinishedSessionKey: () -> Unit = {},
 ) {
+    GhosttyTerminal(
+        session = session,
+        modifier = modifier,
+        state = state,
+        theme = theme,
+        darkColorScheme = darkColorScheme,
+        fontFamily = fontFamily,
+        fontSize = fontSize,
+        focusOnAttach = focusOnAttach,
+        contentPadding = contentPadding,
+        contentPaddingMode = contentPaddingMode,
+        onFontSizeChanged = onFontSizeChanged,
+        onFinishedSessionKey = onFinishedSessionKey,
+        onCopied = null,
+    )
+}
+
+/**
+ * Shows [session] and sends it what the user types. Pair it with [GhosttyDialogs] for the prompts the terminal
+ * raises. Widgets sharing the same [state] add the rest, and an app may use its own instead: [GhosttyExtraKeysBar]
+ * below it, [GhosttyScrollIndicator] and [GhosttyJumpToBottomButton] over it.
+ *
+ * @param fontSize applies whenever it changes; pinch zoom moves away from it and reports through [onFontSizeChanged].
+ *
+ * @param contentPadding keeps rows clear of whatever covers the edges of the view, as [contentPaddingMode] describes.
+ * Horizontal padding narrows the grid in either mode.
+ *
+ * @param onCopied called with the text written to the clipboard and its [GhosttyCopySource] when a selection, link,
+ * or terminal program (OSC 52) copies text.
+ *
+ * @since 0.5.2
+ */
+@Composable
+public fun GhosttyTerminal(
+    session: GhosttyTerminalSession?,
+    modifier: Modifier = Modifier,
+    state: GhosttyTerminalState = rememberGhosttyTerminalState(),
+    theme: GhosttyTheme? = null,
+    darkColorScheme: Boolean = isSystemInDarkTheme(),
+    fontFamily: FontFamily = FontFamily.Monospace,
+    fontSize: TextUnit = 14.sp,
+    focusOnAttach: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    contentPaddingMode: GhosttyContentPaddingMode = GhosttyContentPaddingMode.SCROLL_UNDER,
+    onFontSizeChanged: (TextUnit) -> Unit = {},
+    onFinishedSessionKey: () -> Unit = {},
+    onCopied: ((text: String, source: GhosttyCopySource) -> Unit)?,
+) {
     val scope = rememberCoroutineScope()
     val controller = remember(state) { TerminalController(state, scope) }
     val focusRequester = remember { FocusRequester() }
@@ -80,12 +128,18 @@ public fun GhosttyTerminal(
     val resolver = LocalFontFamilyResolver.current
     val currentOnFinishedSessionKey by rememberUpdatedState(onFinishedSessionKey)
     val currentOnFontSizeChanged by rememberUpdatedState(onFontSizeChanged)
+    val currentOnCopied by rememberUpdatedState(onCopied)
 
     controller.clipboard = rememberPlatformClipboard()
     controller.uriHandler = LocalUriHandler.current
     controller.haptics = LocalHapticFeedback.current
     controller.textToolbar = LocalTextToolbar.current
     controller.onFinishedSessionKey = { currentOnFinishedSessionKey() }
+    controller.onCopied = if (onCopied != null) {
+        { text, source -> currentOnCopied?.invoke(text, source) }
+    } else {
+        null
+    }
     controller.density = density.density
 
     DisposableEffect(controller) {
