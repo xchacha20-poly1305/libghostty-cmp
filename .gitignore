@@ -13,5 +13,6 @@ build/
 node_modules/
 /demo-web/browser-tests/test-results/
 /demo-web/browser-tests/playwright-report/
+/demo-web/browser-tests/.font-cache/
 
 /release.keystore

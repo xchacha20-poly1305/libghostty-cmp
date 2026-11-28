@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './fixtures.js';
 import {demoUrl} from './urls.js';
 
 const screen = page => page.locator('#demo-terminal');

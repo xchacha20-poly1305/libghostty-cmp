@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from './fixtures.js';
 import {demoUrl} from './urls.js';
 import {resolve} from 'node:path';
 
@@ -82,18 +82,21 @@ test('real Wasm core keeps interleaved terminals independent across memory growt
   await testInfo.attach('core-results', {body: JSON.stringify(result, null, 2), contentType: 'application/json'});
 });
 
-test('standalone package starts and accepts input with networking disabled', async ({page}, testInfo) => {
-  await page.context().setOffline(true);
-  await page.goto(demoUrl(testInfo));
-  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /Type help/);
-  await page.locator('canvas').click({position: {x: 80, y: 300}});
-  await expect(page.locator('textarea')).toBeFocused();
-  await page.keyboard.insertText('echo offline');
-  await page.evaluate(() => new Promise(requestAnimationFrame));
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /\noffline\n/);
-  await page.screenshot({path: `test-results/offline-${testInfo.project.name}.png`});
+test.describe('offline standalone package', () => {
+  test.use({fontCache: false});
+  test('standalone package starts and accepts input with networking disabled', async ({page}, testInfo) => {
+    await page.context().setOffline(true);
+    await page.goto(demoUrl(testInfo));
+    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+    await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /Type help/);
+    await page.locator('canvas').click({position: {x: 80, y: 300}});
+    await expect(page.locator('textarea')).toBeFocused();
+    await page.keyboard.insertText('echo offline');
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /\noffline\n/);
+    await page.screenshot({path: `test-results/offline-${testInfo.project.name}.png`});
+  });
 });
 
 test('failed core initialization clears its pending load and a reload recovers', async ({page}, testInfo) => {
