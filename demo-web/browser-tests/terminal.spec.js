@@ -37,6 +37,7 @@ test.beforeEach(async ({page}, testInfo) => {
     try {
       localStorage.removeItem('ghostty-demo-language');
       localStorage.removeItem('ghostty-demo-theme');
+      localStorage.removeItem('ghostty-demo-copy-on-select');
     } catch (error) {}
   });
   // file:// still runs without a local server. CJK/emoji webfonts may be fetched from font CDNs.
@@ -285,6 +286,7 @@ test.describe('browser language and color scheme defaults', () => {
     await expect(chromeButton(page, /^清屏$/)).toBeVisible();
     await expect(chromeButton(page, /^运行示例$/)).toBeVisible();
     await expect(chromeButton(page, /^跟随系统$/)).toBeVisible();
+    await expect(chromeButton(page, /^选中时复制$/)).toBeVisible();
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(250, 250, 251)');
   });
 });
@@ -342,4 +344,79 @@ test('Ctrl hover underlines links and releasing Ctrl restores the text', async (
   await page.mouse.move(1, 1);
   await expect.poll(async () => (await page.screenshot({clip})).equals(original)).toBe(true);
   await page.keyboard.up('Control');
+});
+
+test('copy on select toggle copies on release and keeps selection active', async ({page}, testInfo) => {
+  await clickChrome(page, /^Clear$/);
+  await command(page, 'echo copy_target');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\ncopy_target\n/);
+
+  await page.evaluate(() => {
+    globalThis.clipboardWrites = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: text => {
+          globalThis.clipboardWrites.push(text);
+          return Promise.resolve();
+        },
+        readText: () => Promise.resolve(''),
+      },
+    });
+  });
+
+  const toggle = chromeButton(page, /^Copy on select$/);
+  await expect(toggle).toBeVisible();
+
+  const box = await screen(page).boundingBox();
+  const dimensions = (await size(page).textContent()).match(/(\d+)\s*×\s*(\d+)/);
+  const cellWidth = (box.width - 36) / Number(dimensions[1]);
+  const cellHeight = (box.height - 36) / Number(dimensions[2]);
+  const startX = box.x + 18 + 0.5 * cellWidth;
+  const endX = box.x + 18 + 10.5 * cellWidth;
+  const rowY = box.y + 18 + 1.5 * cellHeight;
+
+  // With Copy on select disabled, dragging does not write to the clipboard.
+  await page.mouse.move(startX, rowY);
+  await page.mouse.down();
+  await page.mouse.move(endX, rowY, {steps: 5});
+  await page.mouse.up();
+  expect(await page.evaluate(() => globalThis.clipboardWrites)).toEqual([]);
+
+  // Clear previous selection by clicking empty space.
+  await page.mouse.click(box.x + 18 + 20 * cellWidth, rowY);
+
+  await toggle.dispatchEvent('click');
+
+  // Drag across copy_target: must copy only after mouse release.
+  await page.mouse.move(startX, rowY);
+  await page.mouse.down();
+  await page.mouse.move(endX, rowY, {steps: 5});
+  expect(await page.evaluate(() => globalThis.clipboardWrites)).toEqual([]);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => globalThis.clipboardWrites)).toEqual(['copy_target']);
+  await page.screenshot({path: testInfo.outputPath('copy-on-select-desktop.png')});
+
+  // Double-click word selection also copies on release.
+  await page.mouse.click(box.x + 18 + 2 * cellWidth, rowY, {clickCount: 2});
+  await expect.poll(() => page.evaluate(() => globalThis.clipboardWrites)).toEqual(['copy_target', 'copy_target']);
+
+  // Verify compact layout wraps/aligns cleanly with the toggle visible.
+  await page.setViewportSize({width: 412, height: 850});
+  await expect(toggle).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('copy-on-select-compact.png')});
+
+  // Restore desktop viewport and verify selection stayed active via the context menu.
+  await page.setViewportSize({width: 1280, height: 900});
+  await expect(toggle).toBeVisible();
+  await page.mouse.click(box.x + 18 + 5 * cellWidth, rowY, {button: 'right'});
+  const copyMenuItem = page.getByText('Copy', {exact: true});
+  await expect(copyMenuItem).toBeVisible();
+  const copyBox = await copyMenuItem.boundingBox();
+  await page.mouse.click(copyBox.x + copyBox.width / 2, copyBox.y + copyBox.height / 2);
+  await expect.poll(() => page.evaluate(() => globalThis.clipboardWrites)).toEqual([
+    'copy_target',
+    'copy_target',
+    'copy_target',
+  ]);
 });

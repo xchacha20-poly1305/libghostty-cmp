@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -172,9 +173,10 @@ public fun GhosttyTerminal(
 /** The menu a secondary mouse click opens, anchored at the click. */
 @Composable
 private fun TerminalContextMenu(controller: TerminalController) {
-    val at = controller.contextMenuAt ?: return
-    Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
-        DropdownMenu(expanded = true, onDismissRequest = { controller.contextMenuAt = null }) {
+    val at = controller.contextMenuAt
+    val offset = at ?: Offset.Zero
+    Box(Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }) {
+        DropdownMenu(expanded = at != null, onDismissRequest = { controller.contextMenuAt = null }) {
             if (controller.selectionActive) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.ghostty_copy)) },

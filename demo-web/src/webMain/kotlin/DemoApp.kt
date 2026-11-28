@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -28,6 +30,7 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
@@ -38,6 +41,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +66,8 @@ import io.github.xchacha20_poly1305.libghostty.demo.resources.Res
 import io.github.xchacha20_poly1305.libghostty.demo.resources.app_title
 import io.github.xchacha20_poly1305.libghostty.demo.resources.clear
 import io.github.xchacha20_poly1305.libghostty.demo.resources.clear_hint
+import io.github.xchacha20_poly1305.libghostty.demo.resources.copy_on_select
+import io.github.xchacha20_poly1305.libghostty.demo.resources.copy_on_select_hint
 import io.github.xchacha20_poly1305.libghostty.demo.resources.document_title
 import io.github.xchacha20_poly1305.libghostty.demo.resources.documentation
 import io.github.xchacha20_poly1305.libghostty.demo.resources.error_prefix
@@ -162,6 +168,9 @@ internal fun DemoRoot(preferences: DemoPreferences, runtime: DemoRuntime?) {
 
 @Composable
 private fun DemoApp(preferences: DemoPreferences, runtime: DemoRuntime, dark: Boolean) {
+    LaunchedEffect(runtime, preferences.copyOnSelect) {
+        runtime.state.copyOnSelectEnabled = preferences.copyOnSelect
+    }
     val ghosttyTheme = if (dark) {
         AdwaitaDark
     } else {
@@ -192,7 +201,7 @@ private fun DemoApp(preferences: DemoPreferences, runtime: DemoRuntime, dark: Bo
                     ),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 11.dp else 14.dp),
             ) {
-                DemoToolbar(runtime)
+                DemoToolbar(preferences, runtime)
                 DemoTerminalWindow(
                     runtime = runtime,
                     theme = ghosttyTheme,
@@ -311,14 +320,40 @@ private fun DemoHeader(preferences: DemoPreferences, compact: Boolean) {
 }
 
 @Composable
-private fun DemoToolbar(runtime: DemoRuntime) {
-    Row(
+private fun DemoToolbar(preferences: DemoPreferences, runtime: DemoRuntime) {
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         RunExampleButton(runtime)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Hinted(stringResource(Res.string.copy_on_select_hint)) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .toggleable(
+                            value = preferences.copyOnSelect,
+                            role = Role.Switch,
+                            onValueChange = preferences::setCopyOnSelect,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.copy_on_select),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Switch(
+                        checked = preferences.copyOnSelect,
+                        onCheckedChange = null,
+                    )
+                }
+            }
             ToolbarIconButton(
                 icon = Res.drawable.ic_paste,
                 label = stringResource(Res.string.paste),
@@ -535,7 +570,7 @@ private fun ChoiceButton(
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (title, onPick) ->
+            options.forEach { [title, onPick] ->
                 DropdownMenuItem(
                     text = { Text(title) },
                     onClick = {

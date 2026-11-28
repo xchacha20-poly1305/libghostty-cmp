@@ -65,6 +65,7 @@ private fun runDemo(terminalType: String) = application {
                 val state = remember {
                     GhosttyTerminalState().apply {
                         linkHoverUnderlineEnabled = true
+                        copyOnSelectEnabled = true
                     }
                 }
                 Column(Modifier.fillMaxSize()) {

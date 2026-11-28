@@ -169,6 +169,7 @@ private suspend fun AwaitPointerEventScope.mouseGesture(
             if (doubleClick) {
                 controller.selectWord(start.column, start.row)
                 awaitRelease(down)
+                controller.copySelectionIfEnabled()
                 return
             }
             var anchor = start
@@ -184,7 +185,9 @@ private suspend fun AwaitPointerEventScope.mouseGesture(
                 dragged = true
                 anchor = controller.dragSelection(anchor, change.position)
             }
-            if (!dragged && controller.selectionActive) {
+            if (dragged) {
+                controller.copySelectionIfEnabled()
+            } else if (controller.selectionActive) {
                 controller.clearSelection()
             }
         }
@@ -392,6 +395,7 @@ private suspend fun AwaitPointerEventScope.longPress(controller: TerminalControl
         anchor = controller.dragSelection(anchor, change.position)
     }
     controller.magnifierCenter = Offset.Unspecified
+    controller.copySelectionIfEnabled()
     controller.showTextToolbar(cell)
 }
 
@@ -400,7 +404,7 @@ private suspend fun AwaitPointerEventScope.dragSelectionHandle(
     controller: TerminalController,
     down: PointerInputChange,
 ): Boolean {
-    val (start, end) = SelectionHandles.anchors(controller) ?: return false
+    val [start, end] = SelectionHandles.anchors(controller) ?: return false
     val bounds = controller.selectionBounds() ?: return false
     val density = controller.density
     val radius = SelectionHandles.radius.value * density
@@ -427,6 +431,7 @@ private suspend fun AwaitPointerEventScope.dragSelectionHandle(
         anchor = controller.dragSelection(anchor, change.position, biasRows = bias)
     }
     controller.magnifierCenter = Offset.Unspecified
+    controller.copySelectionIfEnabled()
     controller.showTextToolbar(anchor)
     return true
 }

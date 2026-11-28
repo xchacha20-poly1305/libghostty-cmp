@@ -501,6 +501,14 @@ internal class TerminalController(
         clearSelection()
     }
 
+    fun copySelectionIfEnabled() {
+        if (!state.copyOnSelectEnabled || !selectionActive) {
+            return
+        }
+        val text = session?.withTerminal { it.selectionText() } ?: return
+        clipboard.setText(text)
+    }
+
     // Selection
 
     fun selectWord(column: Int, row: Int): Boolean {
@@ -513,6 +521,7 @@ internal class TerminalController(
     fun selectAll() {
         if (session?.withTerminal { it.selectAll() } == true) {
             selectionActive = true
+            copySelectionIfEnabled()
             requestFrame()
         }
     }

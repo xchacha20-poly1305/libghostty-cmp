@@ -54,6 +54,14 @@ public class GhosttyTerminalState {
     public var linkHoverUnderlineEnabled: Boolean by mutableStateOf(false)
 
     /**
+     * Copies the active selection to the clipboard when a selection gesture finishes or when all text is selected,
+     * keeping the selection highlighted.
+     *
+     * @since 0.5.2
+     */
+    public var copyOnSelectEnabled: Boolean by mutableStateOf(false)
+
+    /**
      * Controls when clipboard paste requires confirmation.
      *
      * @since 0.5.2

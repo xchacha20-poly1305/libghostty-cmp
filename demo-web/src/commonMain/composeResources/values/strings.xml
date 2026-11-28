@@ -11,6 +11,8 @@
     <string name="paste_hint">Paste clipboard</string>
     <string name="clear">Clear</string>
     <string name="clear_hint">Clear screen · Ctrl+L</string>
+    <string name="copy_on_select">Copy on select</string>
+    <string name="copy_on_select_hint">Automatically copy selected text to the clipboard</string>
     <string name="loading">Loading the terminal…</string>
     <string name="error_prefix">Unable to start: %1$s</string>
     <string name="terminal_heading">guest@ghostty: ~</string>

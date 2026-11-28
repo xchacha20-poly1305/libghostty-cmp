@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -23,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,9 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.xchacha20_poly1305.libghostty.demo.shared.DemoTerminal
 import io.github.xchacha20_poly1305.libghostty.extras.GhosttyThemeStore
@@ -100,6 +107,7 @@ private fun DemoApp(onThemeChanged: (Boolean) -> Unit) {
     val state = remember {
         GhosttyTerminalState().apply {
             linkHoverUnderlineEnabled = true
+            copyOnSelectEnabled = preferences.getBoolean("copy_on_select", false)
         }
     }
     val theme = remember(dark) {
@@ -156,6 +164,7 @@ private fun DemoApp(onThemeChanged: (Boolean) -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -172,6 +181,32 @@ private fun DemoApp(onThemeChanged: (Boolean) -> Unit) {
                         state.showKeyboard()
                     }) {
                         Text(stringResource(R.string.clear))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .toggleable(
+                                value = state.copyOnSelectEnabled,
+                                role = Role.Switch,
+                                onValueChange = { enabled ->
+                                    state.copyOnSelectEnabled = enabled
+                                    preferences.edit {
+                                        putBoolean("copy_on_select", enabled)
+                                    }
+                                },
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.copy_on_select),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Switch(
+                            checked = state.copyOnSelectEnabled,
+                            onCheckedChange = null,
+                        )
                     }
                 }
                 Box(

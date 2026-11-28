@@ -59,7 +59,7 @@ public fun main() {
             mutableStateOf<DemoRuntime?>(null)
         }
         LaunchedEffect(Unit) {
-            val loaded = loadRuntime()
+            val loaded = loadRuntime(preferences.copyOnSelect)
             runtime = loaded
             markReady()
             val resolver = loaded.fontResolver
@@ -83,7 +83,7 @@ public fun main() {
     }
 }
 
-private suspend fun loadRuntime(): DemoRuntime {
+private suspend fun loadRuntime(copyOnSelect: Boolean): DemoRuntime {
     return try {
         val latin = coroutineScope {
             val wasm = async {
@@ -107,6 +107,7 @@ private suspend fun loadRuntime(): DemoRuntime {
             terminal = terminal,
             state = GhosttyTerminalState().apply {
                 linkHoverUnderlineEnabled = true
+                copyOnSelectEnabled = copyOnSelect
             },
             fontFamily = family,
             fontResolver = resolver,
@@ -122,6 +123,7 @@ private suspend fun loadRuntime(): DemoRuntime {
             terminal = null,
             state = GhosttyTerminalState().apply {
                 linkHoverUnderlineEnabled = true
+                copyOnSelectEnabled = copyOnSelect
             },
             fontFamily = FontFamily.Monospace,
             error = error.message ?: error.toString(),
@@ -140,7 +142,7 @@ private val fontSrc = Regex("""url\(["']?(https://fonts\.gstatic\.com/[^)"']+)["
 private suspend fun loadFallbackFonts(latin: Font, resolver: FontFamily.Resolver): FontFamily {
     val extras = mutableListOf<Font>()
     coroutineScope {
-        val cjk = fallbackFontUrls.map { (url, name) ->
+        val cjk = fallbackFontUrls.map { [url, name] ->
             async {
                 loadOptionalFont(name, url)
             }

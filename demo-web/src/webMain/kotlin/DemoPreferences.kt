@@ -59,10 +59,13 @@ internal enum class DemoTheme(val storage: String) {
 internal class DemoPreferences(
     language: DemoLanguage,
     theme: DemoTheme,
+    copyOnSelect: Boolean,
 ) {
     var language by mutableStateOf(language)
         private set
     var theme by mutableStateOf(theme)
+        private set
+    var copyOnSelect by mutableStateOf(copyOnSelect)
         private set
 
     fun setLanguage(value: DemoLanguage) {
@@ -75,13 +78,20 @@ internal class DemoPreferences(
         storageSet(KEY_THEME, value.storage)
     }
 
+    fun setCopyOnSelect(value: Boolean) {
+        copyOnSelect = value
+        storageSet(KEY_COPY_ON_SELECT, value.toString())
+    }
+
     companion object {
         private const val KEY_LANGUAGE = "ghostty-demo-language"
         private const val KEY_THEME = "ghostty-demo-theme"
+        private const val KEY_COPY_ON_SELECT = "ghostty-demo-copy-on-select"
 
         fun load(): DemoPreferences = DemoPreferences(
             language = DemoLanguage.fromStorage(storageGet(KEY_LANGUAGE)) ?: DemoLanguage.fromBrowser(),
             theme = DemoTheme.fromStorage(storageGet(KEY_THEME)) ?: DemoTheme.System,
+            copyOnSelect = storageGet(KEY_COPY_ON_SELECT) == "true",
         )
     }
 }
