@@ -67,7 +67,11 @@ subprojects {
                 compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
             }
             targets.withType<com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget>().configureEach {
-                compileSdk = 37
+                compileSdk {
+                    version = release(37) {
+                        minorApiLevel = 2
+                    }
+                }
                 minSdk = 21
                 compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
             }

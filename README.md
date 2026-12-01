@@ -60,7 +60,7 @@ URL detection independently. Link clicks keep their existing behavior.
 
 | Platform | Architectures | Notes |
 | --- | --- | --- |
-| Android | `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86` | API 21+ for `libghostty` and `libghostty-extras`; API 23+ for `libghostty-compose` and the Android demo |
+| Android | `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86` | API 21+ for `libghostty` and `libghostty-extras`; API 24+ for `libghostty-compose` and the Android demo |
 | Desktop JVM | x86_64 and aarch64 on Linux, macOS, and Windows | Java 17+. Linux needs glibc 2.17 or newer. macOS 11 or newer |
 | Browser (Kotlin/Wasm) | `wasmJs` | `libghostty` and `libghostty-compose`. WebGL 2 and WasmGC: Chrome 119+, Firefox 120+, or Safari 18.2+ |
 | Browser (Kotlin/JS) | `js` | `libghostty` and `libghostty-compose`. WebGL 2 and WebAssembly for Ghostty/Skiko; the Kotlin application compiles to JavaScript |

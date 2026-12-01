@@ -13,10 +13,14 @@ val signingReady = listOf(signingStorePassword, signingAlias, signingKeyPassword
 
 android {
     namespace = "io.github.xchacha20_poly1305.libghostty.demo"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         applicationId = "io.github.xchacha20_poly1305.libghostty.demo"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 37
         versionName = demoVersion
         val parts = demoVersion.substringBefore('-').split('.').map(String::toInt)

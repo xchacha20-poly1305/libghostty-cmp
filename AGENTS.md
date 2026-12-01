@@ -39,7 +39,7 @@ Browser integration tests run the real Wasm backend through the web demo; keep J
 # Architecture
 
 Modules (`settings.gradle.kts`): `:library` (core), `:library-extras` (themes, terminfo, fonts), `:library-compose`
-(Compose Multiplatform terminal, minSdk 23; others minSdk 21), plus the unpublished `:demo-desktop`, `:demo-android`
+(Compose Multiplatform terminal, minSdk 24; others minSdk 21), plus the unpublished `:demo-desktop`, `:demo-android`
 and `:shrink-check`.
 Each library module has `android` (AGP's KMP plugin) and `jvm("desktop")`; core and Compose also have
 `js` and `wasmJs`. JVM utilities belong in jvmSharedMain or platform source sets, never commonMain.

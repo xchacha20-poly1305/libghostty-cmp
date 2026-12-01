@@ -5,7 +5,6 @@ import java.lang.management.ManagementFactory
 import kotlin.test.Test
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.Surface
-import org.jetbrains.skia.Typeface
 import org.jetbrains.skia.FontStyle as SkFontStyle
 
 /** Opt-in desktop drawing benchmark; run with GHOSTTY_PERF=1 and :library-compose:desktopTest. */
@@ -23,17 +22,16 @@ class GhosttyDrawingPerformanceTest {
         val canvas = surface.canvas.asComposeCanvas()
         val row = "echo terminal throughput 0123456789".repeat(3).take(108).toCharArray()
         val bean = ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
-        try {
+        surface.use {
             val samples = List(5) {
                 repeat(20) { drawGrid(painter, canvas, row) }
-                val threadId = Thread.currentThread().id
                 val allocatedBefore = bean?.takeIf { it.isThreadAllocatedMemorySupported }
-                    ?.getThreadAllocatedBytes(threadId)
+                    ?.currentThreadAllocatedBytes
                 val started = System.nanoTime()
                 repeat(100) { drawGrid(painter, canvas, row) }
                 val elapsed = System.nanoTime() - started
                 val allocatedAfter = bean?.takeIf { it.isThreadAllocatedMemorySupported }
-                    ?.getThreadAllocatedBytes(threadId)
+                    ?.currentThreadAllocatedBytes
                 Sample(
                     nanosPerGrid = elapsed / 100,
                     bytesPerGrid = if (allocatedBefore != null && allocatedAfter != null) {
@@ -44,15 +42,23 @@ class GhosttyDrawingPerformanceTest {
                 )
             }
             println("Ghostty desktop drawing: grid=108x24; samples=$samples")
-        } finally {
-            surface.close()
         }
     }
 
     private fun drawGrid(painter: GlyphPainter, canvas: androidx.compose.ui.graphics.Canvas, row: CharArray) {
         repeat(24) { y ->
             repeat(row.size) { x ->
-                painter.draw(canvas, row, x, 1, x * 8f, y * 18f + 14f, 0xFFFFFFFF.toInt(), false, false)
+                painter.draw(
+                    canvas = canvas,
+                    text = row,
+                    offset = x,
+                    length = 1,
+                    x = x * 8f,
+                    baselineY = y * 18f + 14f,
+                    color = 0xFFFFFFFF.toInt(),
+                    bold = false,
+                    italic = false
+                )
             }
         }
     }

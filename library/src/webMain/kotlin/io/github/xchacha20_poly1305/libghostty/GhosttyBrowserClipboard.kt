@@ -105,7 +105,7 @@ private fun writeClipboard(text: String) {
         copyWithTextArea(text)
     } else {
         try {
-            clipboard.writeText(text).catch {
+            val _ = clipboard.writeText(text).catch {
                 copyWithTextArea(text)
                 null
             }
@@ -124,7 +124,7 @@ private fun readClipboardForUser(onResult: (String?) -> Unit) {
         return
     }
     try {
-        clipboard.readText().then {
+        val _ = clipboard.readText().then {
             onResult(it.toString())
             null
         }.catch {

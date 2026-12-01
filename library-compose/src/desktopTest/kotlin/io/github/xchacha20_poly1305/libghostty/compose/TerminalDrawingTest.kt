@@ -1,11 +1,13 @@
 package io.github.xchacha20_poly1305.libghostty.compose
 
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.xchacha20_poly1305.libghostty.GhosttyRenderState
@@ -16,8 +18,10 @@ import kotlin.test.assertTrue
 
 class TerminalDrawingTest {
 
+    @OptIn(InternalComposeUiApi::class)
     @Test
     fun fractionalCellBoundariesDoNotBlendWithTheBackground() {
+        registerSkikoComposeImplementation()
         val columns = 48
         val session = GhosttyTerminalSession(GhosttyTerminalSession.Options(columns = columns, rows = 2))
         try {

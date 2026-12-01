@@ -18,7 +18,7 @@ dokka {
 kotlin {
     android {
         namespace = "io.github.xchacha20_poly1305.libghostty.compose"
-        minSdk = 23
+        minSdk = 24
         androidResources {
             enable = true
         }
@@ -58,7 +58,6 @@ kotlin {
         }
         named("desktopTest").dependencies {
             implementation(libs.kotlin.test)
-            implementation(compose.desktop.currentOs)
         }
     }
 }
