@@ -39,7 +39,7 @@ public fun GhosttyDialogs(state: GhosttyTerminalState) {
  * clipboard text and callbacks to confirm or dismiss the current request. Call the dismissal callback for
  * every cancellation, including back, Escape and outside clicks.
  *
- * @since 0.5.2
+ * @since 0.6.0
  */
 @Composable
 public fun GhosttyDialogs(

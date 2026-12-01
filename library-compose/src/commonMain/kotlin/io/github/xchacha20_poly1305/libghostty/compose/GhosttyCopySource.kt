@@ -3,7 +3,7 @@ package io.github.xchacha20_poly1305.libghostty.compose
 /**
  * Why text was written to the clipboard from a [GhosttyTerminal].
  *
- * @since 0.5.2
+ * @since 0.6.0
  */
 public enum class GhosttyCopySource {
     /**

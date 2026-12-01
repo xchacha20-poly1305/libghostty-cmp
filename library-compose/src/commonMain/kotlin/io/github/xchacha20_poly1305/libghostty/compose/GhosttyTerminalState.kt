@@ -57,14 +57,14 @@ public class GhosttyTerminalState {
      * Copies the active selection to the clipboard when a selection gesture finishes or when all text is selected,
      * keeping the selection highlighted.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public var copyOnSelectEnabled: Boolean by mutableStateOf(false)
 
     /**
      * Controls when clipboard paste requires confirmation.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public var pasteProtection: GhosttyTerminalSession.PasteProtection by
         mutableStateOf(GhosttyTerminalSession.PasteProtection.STANDARD)
@@ -123,7 +123,7 @@ public class GhosttyTerminalState {
     /**
      * Pastes [text] with the same confirmation policy as a clipboard paste.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public fun paste(text: String) {
         controller?.paste(text)

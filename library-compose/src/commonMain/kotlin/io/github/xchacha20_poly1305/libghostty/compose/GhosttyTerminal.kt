@@ -103,7 +103,7 @@ public fun GhosttyTerminal(
  * @param onCopied called with the text written to the clipboard and its [GhosttyCopySource] when a selection, link,
  * or terminal program (OSC 52) copies text.
  *
- * @since 0.5.2
+ * @since 0.6.0
  */
 @Composable
 public fun GhosttyTerminal(

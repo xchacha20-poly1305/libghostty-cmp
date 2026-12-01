@@ -10,7 +10,7 @@ public interface GhosttyTerminalHost {
     /**
      * Called on the main thread after a terminal program writes [text] to the clipboard via OSC 52.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public fun onClipboardWritten(text: String) {}
 

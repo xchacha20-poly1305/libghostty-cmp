@@ -60,27 +60,27 @@ public class GhosttyTerminalSession(
     /**
      * Controls when [paste] requires confirmation.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public enum class PasteProtection {
         /**
          * Like the Ghostty GUI by default, trusts bracketed paste unless the text contains its end marker.
          *
-         * @since 0.5.2
+         * @since 0.6.0
          */
         STANDARD,
 
         /**
          * Requires confirmation for line breaks and the bracketed paste end marker in every terminal mode.
          *
-         * @since 0.5.2
+         * @since 0.6.0
          */
         STRICT,
 
         /**
          * Skips confirmation. The normal paste encoder still processes the text.
          *
-         * @since 0.5.2
+         * @since 0.6.0
          */
         DISABLED,
     }
@@ -88,33 +88,33 @@ public class GhosttyTerminalSession(
     /**
      * The result of a [paste] request.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public sealed interface PasteResult {
         /**
          * The paste was sent to the transport.
          *
-         * @since 0.5.2
+         * @since 0.6.0
          */
         public data object Sent : PasteResult
 
         /**
          * The session sent no paste input.
          *
-         * @since 0.5.2
+         * @since 0.6.0
          */
         public data object Ignored : PasteResult
 
         /**
          * Pending confirmation for this exact [text]. Resolve on the main thread.
          *
-         * @since 0.5.2
+         * @since 0.6.0
          */
         public class NeedsConfirmation internal constructor(
             /**
              * The original text to preview before confirmation.
              *
-             * @since 0.5.2
+             * @since 0.6.0
              */
             public val text: String,
             private var send: (() -> Boolean)?,
@@ -122,7 +122,7 @@ public class GhosttyTerminalSession(
             /**
              * Attempts to send once to the original session and transport, using its current terminal mode.
              *
-             * @since 0.5.2
+             * @since 0.6.0
              */
             public fun confirm(): Boolean {
                 val send = send ?: return false
@@ -133,7 +133,7 @@ public class GhosttyTerminalSession(
             /**
              * Dismisses the pending paste.
              *
-             * @since 0.5.2
+             * @since 0.6.0
              */
             public fun cancel() {
                 send = null
@@ -400,7 +400,7 @@ public class GhosttyTerminalSession(
      * Pastes [text] using this terminal's current modes, and scrolls to the bottom on paste.
      * If [protection] requires confirmation, returns [PasteResult.NeedsConfirmation] without writing input.
      *
-     * @since 0.5.2
+     * @since 0.6.0
      */
     public fun paste(text: String, protection: PasteProtection = PasteProtection.STANDARD): PasteResult {
         val target = transport ?: return PasteResult.Ignored
