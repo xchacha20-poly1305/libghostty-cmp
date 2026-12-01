@@ -36,7 +36,7 @@ test('English documentation links to the real demo and back', async ({page, requ
   await expect(content.getByText('0.5.1', {exact: true})).toBeVisible();
   await openReference('libghostty', apiPackage, 'GhosttyTerminalSession', 'PasteProtection');
   await expect(content.getByText('Since', {exact: true}).first()).toBeVisible();
-  await expect(content.getByText('0.5.2', {exact: true}).first()).toBeVisible();
+  await expect(content.getByText('0.6.0', {exact: true}).first()).toBeVisible();
   await openReference('libghostty-extras', apiPackage + '.extras', 'GhosttyThemeStore');
   await expect(content.locator('h1')).toHaveText('GhosttyThemeStore');
 

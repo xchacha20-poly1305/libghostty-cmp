@@ -64,7 +64,8 @@ compose.resources {
 val offlinePackages = listOf("js" to "js", "wasm" to "wasmJs").associate { (name, target) ->
     val title = name.replaceFirstChar { it.uppercase() }
     val directory = layout.buildDirectory.dir("offline/$name")
-    val skiko = layout.buildDirectory.file("compose/skiko-for-web-runtime/skiko.wasm")
+    val skiko = tasks.named("unpackSkikoRuntimeFor${target.replaceFirstChar { it.uppercase() }}")
+        .map { it.outputs.files.singleFile.resolve("skiko.wasm") }
     val pack = tasks.register<Exec>("package${title}Offline") {
         dependsOn("${target}BrowserDistribution")
         val distribution = layout.buildDirectory.dir("dist/$target/productionExecutable")
@@ -77,7 +78,7 @@ val offlinePackages = listOf("js" to "js", "wasm" to "wasmJs").associate { (name
         commandLine(
             "python3", project.file("scripts/package-offline.py").absolutePath,
             distribution.get().asFile.absolutePath, directory.get().asFile.absolutePath,
-            "--skiko", skiko.get().asFile.absolutePath,
+            "--skiko", skiko.get().absolutePath,
             "--target", name,
         )
     }

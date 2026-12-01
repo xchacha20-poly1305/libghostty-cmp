@@ -1,4 +1,4 @@
-import {test, expect} from './fixtures.js';
+import {test, expect, terminalEditor} from './fixtures.js';
 import {demoUrl} from './urls.js';
 import {resolve} from 'node:path';
 
@@ -90,9 +90,10 @@ test.describe('offline standalone package', () => {
     await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
     await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /Type help/);
     await page.locator('canvas').click({position: {x: 80, y: 300}});
-    await expect(page.locator('textarea')).toBeFocused();
+    await expect(terminalEditor(page)).toBeFocused();
+    await expect(terminalEditor(page)).toBeVisible();
     await page.keyboard.insertText('echo offline');
-    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /echo offline$/);
     await page.keyboard.press('Enter');
     await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /\noffline\n/);
     await page.screenshot({path: `test-results/offline-${testInfo.project.name}.png`});

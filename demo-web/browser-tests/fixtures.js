@@ -181,4 +181,6 @@ export const test = base.extend({
   }, {auto: true}],
 });
 
+export const terminalEditor = page => page.locator('[contenteditable="true"]');
+
 export {expect};

@@ -1,13 +1,14 @@
-import {test, expect} from './fixtures.js';
+import {test, expect, terminalEditor} from './fixtures.js';
 import {demoUrl} from './urls.js';
 
 const screen = page => page.locator('#demo-terminal');
 const size = page => page.getByText(/\d+\s*×\s*\d+/);
 
 async function command(page, text) {
+  await expect(screen(page)).toHaveAttribute('aria-label', /\$$/);
   await page.keyboard.insertText(text);
-  // Firefox's insertText can produce an IME commit. Let Compose process that frame before Enter.
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  // Firefox's insertText can produce an IME commit; wait until the terminal receives it before Enter.
+  await expect.poll(async () => (await screen(page).getAttribute('aria-label'))?.endsWith(text)).toBe(true);
   await page.keyboard.press('Enter');
 }
 
@@ -15,7 +16,8 @@ async function focusTerminal(page, timeout) {
   const canvas = page.locator('canvas');
   const box = await canvas.boundingBox();
   await canvas.click({position: {x: 48, y: Math.round((box?.height || 900) * 0.55)}});
-  await expect(page.locator('textarea')).toBeFocused({timeout});
+  await expect(terminalEditor(page)).toBeFocused({timeout});
+  await expect(terminalEditor(page)).toBeVisible({timeout});
 }
 
 // Compose draws chrome on the Skia canvas and exposes actions through its a11y nodes.
@@ -56,11 +58,15 @@ test('keyboard, Chinese text, clear focus and Tab completion', async ({page}) =>
   await clickChrome(page, /^Clear$/);
   await expect(screen(page)).toHaveAttribute('aria-label', /^guest:~ \$$/);
   await page.keyboard.type('pw');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\$ pw$/);
   await page.keyboard.press('Tab');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\$ pwd$/);
   await page.keyboard.press('Enter');
   await expect(screen(page)).toHaveAttribute('aria-label', /\n\/home\/guest\n/);
   await page.keyboard.type('cat examples/a');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\$ cat examples\/a$/);
   await page.keyboard.press('Tab');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\$ cat examples\/ansi\.txt$/);
   await page.keyboard.press('Enter');
   await expect(screen(page)).toHaveAttribute('aria-label', /Bold.*Italic.*Underline/s);
 });
@@ -95,7 +101,8 @@ test('Run example menu opens the real paste protection dialog', async ({page}, t
 
 test('composition commits once and resize preserves terminal content', async ({page}) => {
   await page.keyboard.type('echo ');
-  const editor = page.locator('textarea');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\$ echo$/);
+  const editor = terminalEditor(page);
   await editor.evaluate(element => {
     element.dispatchEvent(new CompositionEvent('compositionstart', {data: '', bubbles: true}));
     element.dispatchEvent(new InputEvent('beforeinput', {inputType: 'insertCompositionText', data: '你好', isComposing: true, bubbles: true, cancelable: true}));
@@ -156,7 +163,7 @@ test('paste confirmation follows bracketed mode and sends only approved text', a
   });
   const viewport = () => page.evaluate(() => globalThis.readPasteTestViewport());
   async function clickDialogButton(name) {
-    const button = chromeButton(page, name);
+    const button = page.getByRole('dialog').getByRole('button', {name});
     await expect(button).toBeVisible();
     // Compose positions the accessibility node over the corresponding button on the dialog canvas.
     const box = await button.boundingBox();
@@ -254,7 +261,7 @@ for (const waitForApproval of [false, true]) {
       await page.evaluate(() => globalThis.approveClipboardRead('echo async paste'));
     }
     await expect(screen(page)).toHaveAttribute('aria-label', /echo async paste$/);
-    await expect(page.locator('textarea')).toBeFocused();
+    await expect(terminalEditor(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(screen(page)).toHaveAttribute('aria-label', /\nasync paste\n/);
     expect(await page.evaluate(() => globalThis.clipboardReadCount)).toBe(1);
@@ -270,7 +277,7 @@ test('clipboard unavailability and denied access recover before a successful pas
       Object.defineProperty(navigator, 'clipboard', {configurable: true, value: clipboard});
     }, mode);
     await clickChrome(page, /^Paste$/);
-    await expect(page.locator('textarea')).toBeFocused();
+    await expect(terminalEditor(page)).toBeFocused();
     await command(page, `echo recovered-${mode}`);
     await expect(screen(page)).toHaveAttribute('aria-label', new RegExp(`\\nrecovered-${mode}\\n`));
   }
@@ -292,7 +299,7 @@ test('browser paste shortcut does not also read the clipboard API', async ({page
       readText: () => { globalThis.clipboardReadCount++; return Promise.resolve('duplicate'); }
     }});
   });
-  await page.locator('textarea').evaluate(editor => {
+  await terminalEditor(page).evaluate(editor => {
     editor.dispatchEvent(new KeyboardEvent('keydown', {key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true, composed: true}));
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', 'echo once');
@@ -314,7 +321,7 @@ test.describe('browser language and color scheme defaults', () => {
     await expect(chromeButton(page, /^清屏$/)).toBeVisible();
     await expect(chromeButton(page, /^运行示例$/)).toBeVisible();
     await expect(chromeButton(page, /^跟随系统$/)).toBeVisible();
-    await expect(chromeButton(page, /^选中时复制$/)).toBeVisible();
+    await expect(page.getByRole('switch', {name: '选中时复制', exact: true})).toBeVisible();
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(250, 250, 251)');
   });
 });
@@ -330,7 +337,7 @@ test('compact layout extra keys complete, recall and cancel input without losing
   await expect(screen(page)).toHaveAttribute('aria-label', /\$ pw$/);
   const tab = await chromeButton(page, /^TAB$/).boundingBox();
   await page.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2);
-  await expect(page.locator('textarea')).toBeFocused();
+  await expect(terminalEditor(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(screen(page)).toHaveAttribute('aria-label', /\n\/home\/guest\n/);
   await clickChrome(page, /^▲$/);
@@ -393,8 +400,9 @@ test('copy on select toggle copies on release and keeps selection active', async
     });
   });
 
-  const toggle = chromeButton(page, /^Copy on select$/);
+  const toggle = page.getByRole('switch', {name: 'Copy on select', exact: true});
   await expect(toggle).toBeVisible();
+  await expect(toggle).not.toBeChecked();
   const copiedFeedback = page.getByText('Copied to clipboard', {exact: true});
 
   const box = await screen(page).boundingBox();
@@ -417,6 +425,7 @@ test('copy on select toggle copies on release and keeps selection active', async
   await page.mouse.click(box.x + 18 + 20 * cellWidth, rowY);
 
   await toggle.dispatchEvent('click');
+  await expect(toggle).toBeChecked();
 
   // Drag across copy_target: must copy only after mouse release.
   await page.mouse.move(startX, rowY);

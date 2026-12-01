@@ -10,7 +10,7 @@ import shutil
 parser = argparse.ArgumentParser()
 parser.add_argument('source', type=Path)
 parser.add_argument('destination', type=Path)
-parser.add_argument('--skiko', type=Path, default=Path('demo-web/build/compose/skiko-for-web-runtime/skiko.wasm'))
+parser.add_argument('--skiko', type=Path, required=True)
 parser.add_argument('--target', choices=('js', 'wasm'), required=True)
 args = parser.parse_args()
 source = args.source.resolve()

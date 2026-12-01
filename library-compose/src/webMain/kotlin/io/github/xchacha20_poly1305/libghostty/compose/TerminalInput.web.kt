@@ -57,7 +57,7 @@ private class WebInputNode(var controller: TerminalController) : Modifier.Node()
 
     override fun onAttach() {
         controller.showSoftwareKeyboard = ::showKeyboard
-        // Compose's backing textarea batches keydown events and drops keyup events.
+        // Compose's backing editor batches keydown events and drops keyup events.
         // Observe DOM modifiers directly so releasing Ctrl updates a stationary hover.
         modifierListener = installModifierListener { ctrl, meta, shift ->
             controller.linkModifierPressed = ctrl || meta

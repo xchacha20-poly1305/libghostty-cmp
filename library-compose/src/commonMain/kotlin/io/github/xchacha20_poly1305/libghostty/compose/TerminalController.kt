@@ -110,7 +110,7 @@ internal class TerminalController(
     val gridOrigin: Offset
         get() = Offset(padding.left, overscroll)
 
-    var layoutCoordinates: LayoutCoordinates? = null
+    var layoutCoordinates: LayoutCoordinates? by mutableStateOf(null)
     var density = 1f
 
     var composingText: String? by mutableStateOf(null)
@@ -454,6 +454,8 @@ internal class TerminalController(
 
     /** The cursor cell in root coordinates, where input method windows go. */
     fun cursorRectInRoot(): Rect? {
+        // Input methods observe this geometry before the first layout and between terminal frames.
+        frame
         val glyphs = glyphs ?: return null
         val coordinates = layoutCoordinates?.takeIf { it.isAttached } ?: return null
         if (render.cursorColumn < 0 || render.cursorRow < 0) return null
