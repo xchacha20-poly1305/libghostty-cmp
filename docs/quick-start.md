@@ -60,7 +60,7 @@ fun TerminalPane(session: GhosttyTerminalSession) {
 
 ### Initialize the browser backend
 
-The browser variants are published in a Kotlin Archive (`.kar.xz`). Use Kotlin `2.5.0-RC2` or newer for Kotlin/JS
+The browser variants are published in a Kotlin Archive (`.kar.xz`). Use Kotlin `2.5.0` or newer for Kotlin/JS
 and Kotlin/Wasm builds. Both variants use the same Ghostty WebAssembly engine, published at
 `io.github.xchacha20-poly1305:libghostty:<version>:ghostty-vt@wasm`. Serve the matching binary as `ghostty-vt.wasm`
 or pass its URL to the loader. Await the loader in a coroutine before creating the first session.

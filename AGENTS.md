@@ -23,6 +23,7 @@ copies the native outputs from there and needs none of zig, tic, the NDK or the 
 
 - Build everything: `./gradlew assemble`
 - Desktop tests (JVM, no device): `./gradlew :library:desktopTest :library-extras:desktopTest`
+- Browser unit tests (JS and Wasm via Kotlin's Playwright runner): `./gradlew :library:jsBrowserTest :library:wasmJsBrowserTest :demo-shared:jsBrowserTest :demo-shared:wasmJsBrowserTest` (or `make test-web-unit`)
 - Android tests (need a device/emulator): `./gradlew :library:connectedAndroidDeviceTest :library-extras:connectedAndroidDeviceTest`
 - Single test class: `./gradlew :library:desktopTest --tests '*GhosttyVtBridgeTest'`
 - Keep rules: `./gradlew :shrink-check:shrinkCheck` shrinks a minimal consumer with R8 and loads the JNI library
@@ -34,7 +35,7 @@ copies the native outputs from there and needs none of zig, tic, the NDK or the 
 - Publish snapshot: `./gradlew publishToMavenCentral` (release: `publishAndReleaseToMavenCentral -PVERSION_NAME=x.y.z`)
 
 The core bridge tests in `jvmSharedTest` run on both the desktop JVM and Android (`androidDeviceTest`).
-Browser integration tests run the real Wasm backend through the web demo; keep JVM-only test APIs out of commonTest.
+Browser unit tests (`webTest` / `commonTest`) run in Chromium, Firefox, and WebKit via Kotlin's built-in Playwright runner, and end-to-end web demo tests run through `demo-web/browser-tests`; keep JVM-only test APIs out of commonTest and webTest.
 
 # Architecture
 

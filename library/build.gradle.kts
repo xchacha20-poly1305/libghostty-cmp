@@ -1,5 +1,5 @@
+import org.jetbrains.kotlin.gradle.ExperimentalJsTestDsl
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -54,12 +54,50 @@ kotlin {
         }
     }
     jvm("desktop")
+    val ghosttyWasmFile = ghosttyNative.wasm.flatMap { it.outputDir.file("ghostty-vt.wasm") }
     js {
-        browser()
+        browser {
+            @OptIn(ExperimentalJsTestDsl::class)
+            test {
+                chromium()
+                firefox()
+                webkit()
+                val bundleDir = defaultTestsLocationProvider.flatMap { it.bundleLocation }
+                tasks.configureEach {
+                    if (name == "prepareWebpackBundleForKotlinJsTests") {
+                        inputs.file(ghosttyWasmFile)
+                        doLast {
+                            ghosttyWasmFile.get().asFile.copyTo(
+                                bundleDir.get().asFile.resolve("ghostty-vt.wasm"),
+                                overwrite = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
-        browser()
+        browser {
+            @OptIn(ExperimentalJsTestDsl::class)
+            test {
+                chromium()
+                firefox()
+                webkit()
+                val bundleDir = defaultTestsLocationProvider.flatMap { it.bundleLocation }
+                tasks.configureEach {
+                    if (name == "wasmJsTestBundleAsEsm") {
+                        inputs.file(ghosttyWasmFile)
+                        doLast {
+                            ghosttyWasmFile.get().asFile.copyTo(
+                                bundleDir.get().asFile.resolve("ghostty-vt.wasm"),
+                                overwrite = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
@@ -103,6 +141,9 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+        named("webTest").dependencies {
+            implementation(libs.kotlinx.coroutines.test)
         }
         named("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.runner)

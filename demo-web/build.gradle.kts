@@ -1,6 +1,6 @@
 import org.jetbrains.dokka.gradle.tasks.DokkaGeneratePublicationTask
+import org.jetbrains.kotlin.gradle.ExperimentalJsTestDsl
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -19,12 +19,25 @@ val copyGhosttyWasm = tasks.register<Sync>("copyGhosttyWasm") {
 
 kotlin {
     js {
-        browser()
+        browser {
+            @OptIn(ExperimentalJsTestDsl::class)
+            test {
+                chromium()
+                firefox()
+                webkit()
+            }
+        }
         binaries.executable()
     }
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
-        browser()
+        browser {
+            @OptIn(ExperimentalJsTestDsl::class)
+            test {
+                chromium()
+                firefox()
+                webkit()
+            }
+        }
         binaries.executable()
     }
     @OptIn(ExperimentalKotlinGradlePluginApi::class)

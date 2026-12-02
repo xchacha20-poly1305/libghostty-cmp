@@ -1,6 +1,7 @@
 import org.gradle.jvm.tasks.Jar
 import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.dokka.gradle.engine.plugins.DokkaHtmlPluginParameters
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPublicationFormat
 
@@ -79,6 +80,7 @@ subprojects {
     }
     plugins.withId("com.vanniktech.maven.publish") {
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
+            @OptIn(ExperimentalKotlinGradlePluginApi::class)
             publishing.publicationFormat.set(KotlinPublicationFormat.KOTLIN_ARCHIVE)
         }
         val projectLicense = rootProject.layout.projectDirectory.file("LICENSE")
@@ -103,17 +105,8 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsRootP
     }
 }
 
-// Kotlin's bundled browser tooling currently includes a Git-hosted Karma dependency.
-tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinToolingSetupTask>().configureEach {
-    args.add("--allow-git=all")
-}
-
 plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin> {
     extensions.configure<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec> {
         download.set(false)
     }
-}
-
-tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstallTask>().configureEach {
-    args.add("--allow-git=all")
 }

@@ -133,7 +133,7 @@ val session = GhosttyTerminalSession()
 ```
 
 Alternatively, `GhosttyWebAssembly.initialize(bytes)` accepts cached/embedded binary bytes.
-The JS and Wasm variants are published in a Kotlin Archive (`.kar.xz`). Use Kotlin `2.5.0-RC2` or newer
+The JS and Wasm variants are published in a Kotlin Archive (`.kar.xz`). Use Kotlin `2.5.0` or newer
 for browser builds. Both variants share one downloadable engine at
 `io.github.xchacha20-poly1305:libghostty:<version>:ghostty-vt@wasm`. Bundle it with the matching library
 version as `ghostty-vt.wasm`, or pass its URL to `load()`. The demo uses the project's

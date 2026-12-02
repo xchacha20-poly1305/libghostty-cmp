@@ -6,7 +6,7 @@ ZIG_TARGET ?=
 .DEFAULT_GOAL := help
 
 .PHONY: help assemble build-libs clean \
-	test test-android shrink-check check \
+	test test-android test-web-unit shrink-check check \
 	demo-desktop demo-android demo-web test-web test-web-setup npm-lock \
 	docs pages \
 	ghostty-source ghostty-prebuilt gen-kotlin zig-build \
@@ -33,6 +33,9 @@ test: ## Run desktop JVM tests (optional: TEST='*GhosttyVtBridgeTest')
 
 test-android: ## Run Android instrumented tests on a connected device/emulator
 	$(GRADLEW) $(GRADLE_FLAGS) :library:connectedAndroidDeviceTest :library-extras:connectedAndroidDeviceTest $(if $(TEST),--tests '$(TEST)',)
+
+test-web-unit: ## Run JS and Wasm unit tests in Kotlin's built-in Playwright runner
+	$(GRADLEW) $(GRADLE_FLAGS) :library:jsBrowserTest :library:wasmJsBrowserTest :demo-shared:jsBrowserTest :demo-shared:wasmJsBrowserTest $(if $(TEST),--tests '$(TEST)',)
 
 shrink-check: ## Verify R8 keep rules and JNI loading
 	$(GRADLEW) $(GRADLE_FLAGS) :shrink-check:shrinkCheck
