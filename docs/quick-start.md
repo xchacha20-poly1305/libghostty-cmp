@@ -11,15 +11,15 @@ Use the Ghostty terminal emulator in an Android, desktop JVM, or browser applica
 
 ### Install from Maven Central
 
-Add `mavenCentral()` to your Gradle repositories. These coordinates use the published version `0.5.1`. In a Kotlin Multiplatform project, add each dependency to a source set whose targets the library supports.
+Add `mavenCentral()` to your Gradle repositories. These coordinates use the published version `0.6.0`. In a Kotlin Multiplatform project, add each dependency to a source set whose targets the library supports.
 
 ```kotlin
 dependencies {
-    implementation("io.github.xchacha20-poly1305:libghostty:0.5.1")
+    implementation("io.github.xchacha20-poly1305:libghostty:0.6.0")
     // Optional Compose Multiplatform UI
-    implementation("io.github.xchacha20-poly1305:libghostty-compose:0.5.1")
+    implementation("io.github.xchacha20-poly1305:libghostty-compose:0.6.0")
     // Optional themes, terminfo, and font utilities on Android and desktop JVM
-    implementation("io.github.xchacha20-poly1305:libghostty-extras:0.5.1")
+    implementation("io.github.xchacha20-poly1305:libghostty-extras:0.6.0")
 }
 ```
 
