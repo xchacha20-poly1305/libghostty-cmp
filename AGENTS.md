@@ -8,10 +8,13 @@ All library modules use `explicitApi()`.
 # Public API changes
 
 Add an English KDoc `@since x.y.z` to each new public declaration in a published library, including
-overloads, enum entries, and public constructor properties. Use the library version in which the
-declaration first becomes public, with no `v` prefix or `-SNAPSHOT` suffix. Keep that version when
-moving a declaration between source sets or making it available on more platforms. Inherited
-members use the original declaration's documentation. Document generated APIs in their generator.
+overloads that cannot use `@IntroducedAt`, enum entries, and public constructor properties. When adding
+new optional parameters to an existing final function or constructor, annotate those parameters with
+`@IntroducedAt("x.y.z")` instead of writing a manual overload with `@since`. Use the library version in
+which the declaration or parameter first becomes public, with no `v` prefix or `-SNAPSHOT` suffix. Keep
+that version when moving a declaration between source sets or making it available on more platforms.
+Inherited members use the original declaration's documentation. Document generated APIs in their
+generator.
 
 # Commands
 
