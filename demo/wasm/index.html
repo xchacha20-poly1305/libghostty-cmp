@@ -1,13 +1,16 @@
 <!doctype html>
-<html lang="en" data-pages-docs="../../index.html" data-kotlin-target="wasm">
+<html lang="en" data-kotlin-target="wasm" data-pages-docs="../../index.html">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="description" content="Ghostty terminal demo. Compose Multiplatform, Adwaita palette, works offline.">
+<meta name="description" content="Ghostty terminal demo running a real Linux shell in the browser with Compose Multiplatform.">
 <title>Terminal demo · Ghostty</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="ghostty-vt.wasm" as="fetch" crossorigin>
+<link rel="preload" href="unkernel.wasm" as="fetch" crossorigin>
+<link rel="preload" href="demo-rootfs.tar.gz" as="fetch" crossorigin>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#242424}
 body{height:calc(100dvh - env(safe-area-inset-bottom))}
@@ -26,8 +29,6 @@ if (window.visualViewport) {
   resize();
 }
 </script>
-<script src="offline-assets.js"></script>
-<script src="offline-runtime.js"></script>
 <script src="demo-web.js"></script>
 </body>
 </html>

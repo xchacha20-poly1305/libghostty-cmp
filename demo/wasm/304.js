@@ -1,0 +1,1 @@
+"use strict";(globalThis.webpackChunkdemo_web=globalThis.webpackChunkdemo_web||[]).push([[304],{304(e,a,b){b.r(a),b.d(a,{loadVkShader:()=>h.VJy});var h=b(498)}}]);
