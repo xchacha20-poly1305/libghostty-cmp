@@ -52,7 +52,6 @@
                     <li class="sidebar-demos" role="group" aria-labelledby="sidebar-demos-title">
                         <strong id="sidebar-demos-title">Demos</strong>
                         <@template_cmd name="pathToRoot">
-                            <a href="${pathToRoot}demo/js/">Kotlin/JS demo</a>
                             <a href="${pathToRoot}demo/wasm/">Kotlin/Wasm demo</a>
                         </@template_cmd>
                     </li>

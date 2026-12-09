@@ -99,20 +99,13 @@ Every push to `cmp` publishes the `-SNAPSHOT` version to
 `libghostty` and `libghostty-compose` publish `js` and `wasmJs` artifacts. The extras module's
 filesystem, terminfo installation and JVM resource APIs remain Android/JVM-only.
 
-Try the [Kotlin/JS demo](https://xchacha20-poly1305.github.io/libghostty-cmp/demo/js/) or
-[Kotlin/Wasm demo](https://xchacha20-poly1305.github.io/libghostty-cmp/demo/wasm/).
-The two offline ZIPs are available from [GitHub Releases](https://github.com/xchacha20-poly1305/libghostty-cmp/releases).
-Unzip the entire directory and open `index.html` directly. No local server, Python or Java
-is needed. The terminal runs without a network connection; CJK and emoji fonts download
+Try the [Kotlin/Wasm demo](https://xchacha20-poly1305.github.io/libghostty-cmp/demo/wasm/).
+It runs a real BusyBox/Linux shell in the browser via [`unkernel`](https://github.com/pithings/unkernel) (1-CPU UP mode, no COOP/COEP headers required). CJK and emoji fonts download
 from Google Fonts and jsDelivr when the browser is online. The chrome is Compose Multiplatform. Language defaults
 to the browser's locale (Chinese or English) and falls back to English; appearance defaults
 to the system color scheme and can be set to light or dark. The terminal uses Ghostty's
 bundled **Adwaita** / **Adwaita Dark** palettes. The example button displays text, Unicode, emoji,
-ANSI styles, indexed/true colors, control characters and an OSC 8 hyperlink together.
-
-The shell is simulated and keeps its filesystem/history in memory. `help`, `clear`, `echo`,
-`pwd`, `ls`, `cd`, `cat`, `history`, and `showcase` are available. Tab completes commands and
-paths; arrow keys edit the current command and browse history. Refresh resets the environment.
+ANSI styles, and true-color gradients.
 `echo` preserves backslashes by default. `echo -e` interprets `\e`, `\xHH`, `\n`, `\r`, `\t`,
 `\b`, and `\\`; `-n` suppresses its final newline. For example:
 
@@ -148,30 +141,23 @@ paste events are separate from program clipboard access. Clipboard APIs may requ
 browser paste events work without an asynchronous clipboard read. `GhosttyClipboard.readText(callback)`
 also lets hosts complete explicit paste requests asynchronously; synchronous hosts keep their existing behavior.
 
-Both demos require WebGL 2 and WebAssembly for Ghostty and Skiko. The Kotlin/Wasm application additionally requires WasmGC (Chrome 119+, Firefox 120+, or Safari 18.2+). Automated browser checks cover
+The demo requires WebGL 2, WebAssembly, WasmGC, and WebAssembly JSPI (Chrome/Edge 137+, Firefox 153+, or Safari 27+) for Ghostty, Skiko, Compose Multiplatform Wasm, and the embedded Linux shell ([`unkernel`](https://github.com/pithings/unkernel)). Automated browser checks cover
 Chromium, Firefox and WebKit; real mobile keyboards and Safari on Apple hardware need manual
 validation. The demo bundles a Latin subset of Noto Sans Mono CJK SC (OFL). CJK and emoji faces
 are fetched at runtime from Google Fonts and jsDelivr; chrome text also uses Compose Multiplatform's
 on-demand Noto fallback. Without a network the terminal keeps the bundled Latin face. Other scripts
-may still need extra fonts; a library consumer controls its font family. The offline package serves
-its own Wasm and Latin face locally and allows font CDN requests.
+may still need extra fonts; a library consumer controls its font family.
 
-Build from source (Node.js 26 and Python 3 are build tools only):
+Build from source:
 
 ```sh
-./gradlew :demo-web:jsBrowserDevelopmentRun          # Kotlin/JS development server
 ./gradlew :demo-web:wasmJsBrowserDevelopmentRun      # Kotlin/Wasm development server
-make demo-web                                       # both ZIPs and Pages
-./gradlew :demo-shared:desktopTest                   # simulated shell tests
+make demo-web                                       # assemble Pages with the Wasm demo
 cd demo-web/browser-tests
 npm ci
 npx playwright install --with-deps chromium firefox webkit
-npm test                                            # tests file:// ZIPs and the HTTP Pages site
+npm test                                            # tests the HTTP Pages site and Wasm demo
 ```
-
-The ZIPs are written to `demo-web/build/distributions/` as `demo-web-js-<version>.zip` and
-`demo-web-wasm-<version>.zip`. Their unpacked contents are in `demo-web/build/offline/js/`
-and `demo-web/build/offline/wasm/`. Each ZIP opens independently through `file://`.
 
 ## Documentation and GitHub Pages
 
@@ -189,14 +175,12 @@ To try the demo links locally, run `make pages` and serve `demo-web/build/pages/
 
 The Pages workflow verifies the site and both demos in Chromium, Firefox and WebKit. For `cmp`
 builds it mirrors the tested site to the `gh-pages` branch and deploys the same artifact through
-GitHub Actions. Tagged releases attach the standalone web ZIPs alongside the desktop demos.
+GitHub Actions.
 
 Local browser checks save reports, screenshots and failure traces under `demo-web/browser-tests/`.
-Each run extracts the actual ZIPs into `demo-web/build/browser-test-packages/` and records their SHA-256 hashes.
-For packages built with a version override, set `GHOSTTY_DEMO_VERSION` to the same version.
 Playwright serves the Pages site at `http://127.0.0.1:4173/pages/` by default. To test an
 already hosted site, set `GHOSTTY_PAGES_URL` to its homepage URL.
 
 ## License
 
-MIT. The bundled Latin face is distributed under the SIL Open Font License; see `fonts/OFL.txt`.
+MIT for the library modules (`:library`, `:library-extras`, `:library-compose`). The bundled monospace face (`DejaVu Sans Mono`) is distributed under the DejaVu Fonts license; see `demo-web/src/wasmJsMain/resources/fonts/LICENSE-DejaVu.txt`. The unpublished `:demo-web` site bundles `unkernel.wasm` (Linux 7.3.8 + BusyBox 1.37.0) under GPL-2.0-only; see [demo-web/LICENSE](demo-web/LICENSE).

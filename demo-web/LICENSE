@@ -1,0 +1,36 @@
+# License Notice for `:demo-web`
+
+The `:demo-web` module is an unpublished browser demo application. It is strictly
+isolated from the MIT-licensed Maven Central libraries (`:library`,
+`:library-extras`, and `:library-compose`), which do not depend on or bundle
+`unkernel`.
+
+## `:demo-web` Source Code (MIT)
+
+All Kotlin, Compose Multiplatform, HTML, CSS, JavaScript, and test source files
+authored in `demo-web/` are licensed under the MIT License; see the repository
+root `LICENSE` file for the full text.
+
+## Bundled `unkernel` Runtime Assets (MIT AND GPL-2.0-only)
+
+`:demo-web` bundles the `unkernel` npm package (`unkernel@0.3.0-261208-e33fa0c`):
+
+- **Upstream source:** <https://github.com/pithings/unkernel> (tag `v0.3.0-261208-e33fa0c`)
+- **JavaScript SDK:** MIT License
+- **`unkernel.wasm` runtime (Linux 7.3.8 + BusyBox 1.37.0):** GPL-2.0-only
+
+The deployed web demo includes `unkernel`'s `LICENSE`, `LICENSE-MIT`, and
+`THIRD-PARTY.md` under `licenses/` (accessible from the demo footer).
+
+## Bundled Vim Editor (Vim License)
+
+`:demo-web` bundles a cross-compiled Vim binary and curated runtime files built
+from upstream Vim (<https://github.com/vim/vim>) under the Vim License
+(charityware, GPL-compatible). The full license text is included at
+`licenses/LICENSE-vim`.
+
+## Bundled Monospace Font (DejaVu Fonts License)
+
+`:demo-web` bundles `DejaVuSansMono.woff2` (full `DejaVu Sans Mono` Regular face)
+under the DejaVu Fonts / Bitstream Vera & Arev license; see
+`fonts/LICENSE-DejaVu.txt`.

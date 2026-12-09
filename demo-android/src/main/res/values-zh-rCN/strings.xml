@@ -1,8 +1,5 @@
 <resources>
     <string name="app_name">终端演示</string>
-    <string name="run_example">运行示例</string>
-    <string name="example_options">示例选项</string>
-    <string name="simulate_paste_protection">模拟粘贴保护</string>
     <string name="paste">粘贴</string>
     <string name="clear">清屏</string>
     <string name="copy_on_select">选中时复制</string>
@@ -10,4 +7,6 @@
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
+    <string name="shell_exited">Shell 已退出，状态码 %1$d</string>
+    <string name="restart">重启</string>
 </resources>

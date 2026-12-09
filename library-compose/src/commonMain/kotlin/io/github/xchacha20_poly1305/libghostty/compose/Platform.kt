@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.text.font.FontFamily
 import io.github.xchacha20_poly1305.libghostty.GhosttyClipboard
 
@@ -49,3 +50,15 @@ internal expect fun Modifier.terminalInput(controller: TerminalController): Modi
 
 /** Shows a platform magnifier over [center] while it is specified. */
 internal expect fun Modifier.selectionMagnifier(center: () -> Offset): Modifier
+
+/**
+ * Converts a vertical mouse-wheel [deltaY] from [event] into terminal rows (possibly fractional for
+ * pixel-based scrolling, so callers accumulate remainders across events).
+ */
+internal expect fun wheelScrollRows(
+    event: PointerEvent,
+    deltaY: Float,
+    density: Float,
+    cellHeight: Float,
+    visibleRows: Int,
+): Float

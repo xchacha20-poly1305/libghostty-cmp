@@ -3,9 +3,10 @@ import {demoUrl} from './urls.js';
 
 const screen = page => page.locator('#demo-terminal');
 const size = page => page.getByText(/\d+\s*×\s*\d+/);
+const PROMPT_RE = /[#\$]\s*$/;
 
 async function command(page, text) {
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', PROMPT_RE);
   await page.keyboard.insertText(text);
   // Firefox's insertText can produce an IME commit; wait until the terminal receives it before Enter.
   await expect.poll(async () => (await screen(page).getAttribute('aria-label'))?.endsWith(text)).toBe(true);
@@ -42,66 +43,53 @@ test.beforeEach(async ({page}, testInfo) => {
       localStorage.removeItem('ghostty-demo-copy-on-select');
     } catch (error) {}
   });
-  // file:// still runs without a local server. CJK/emoji webfonts may be fetched from font CDNs.
-  await page.goto(demoUrl(testInfo));
+  const targetUrl = demoUrl(testInfo);
+  const allowedOrigin = new URL(targetUrl).origin;
+  await page.goto(targetUrl);
   await expect(page.locator('html')).toHaveAttribute('data-kotlin-target', testInfo.project.metadata.target);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await expect(screen(page)).toHaveAttribute('aria-label', /Type help/);
+  await expect(screen(page)).toHaveAttribute('aria-label', PROMPT_RE);
   await page.bringToFront();
   await focusTerminal(page);
-  expect(remote.filter(url => !/fonts\.googleapis\.com|fonts\.gstatic\.com|jsdelivr\.net/.test(url))).toEqual([]);
+  expect(remote.filter(url => !url.startsWith(allowedOrigin) && !/fonts\.googleapis\.com|fonts\.gstatic\.com|jsdelivr\.net/.test(url))).toEqual([]);
 });
 
 test('keyboard, Chinese text, clear focus and Tab completion', async ({page}) => {
   await command(page, 'echo keyboard 中文');
   await expect(screen(page)).toHaveAttribute('aria-label', /\nkeyboard 中文\n/);
   await clickChrome(page, /^Clear$/);
-  await expect(screen(page)).toHaveAttribute('aria-label', /^guest:~ \$$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /^[^\n]*[#\$]\s*$/);
   await page.keyboard.type('pw');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ pw$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*pw$/);
   await page.keyboard.press('Tab');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ pwd$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*pwd$/);
   await page.keyboard.press('Enter');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\n\/home\/guest\n/);
-  await page.keyboard.type('cat examples/a');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ cat examples\/a$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /\n\/root\n/);
+  await page.keyboard.type('ls /etc/prof');
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*ls \/etc\/prof$/);
   await page.keyboard.press('Tab');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ cat examples\/ansi\.txt$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*ls \/etc\/profile$/);
   await page.keyboard.press('Enter');
-  await expect(screen(page)).toHaveAttribute('aria-label', /Bold.*Italic.*Underline/s);
+  await expect(screen(page)).toHaveAttribute('aria-label', /\n\/etc\/profile\n/);
 });
 
 test('showcase, emoji shaping, command history and control bytes', async ({page}) => {
-  await clickChrome(page, /^Run example$/);
-  await expect(screen(page)).toHaveAttribute('aria-label', /😀 😎 🚀 🎉 ❤️ 👍🏽 👨‍👩‍👧‍👦 🇨🇳 🇺🇳/);
+  await command(page, 'sh scripts/showcase.sh');
+  await expect(screen(page)).toHaveAttribute('aria-label', /👻 Ghostty · 中文测试 · 日本語 · 👨‍👩‍👧‍👦 👍🏽 🇨🇳 🇺🇳/);
   await page.screenshot({path: `test-results/showcase-${test.info().project.name}.png`});
   await clickChrome(page, /^Clear$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /^[^\n]*[#\$]\s*$/);
   await command(page, 'echo -e "12345\\rABC"');
   await expect(screen(page)).toHaveAttribute('aria-label', /\nABC45\n/);
   await page.keyboard.press('ArrowUp');
+  await expect(screen(page)).toHaveAttribute('aria-label', /echo -e "12345\\rABC"$/);
   await page.keyboard.press('Enter');
-  await expect(screen(page)).toHaveAttribute('aria-label', /ABC45\nguest:~ \$ echo -e/);
-});
-
-test('Run example menu opens the real paste protection dialog', async ({page}, testInfo) => {
-  const menu = chromeButton(page, /^Example options$/);
-  const action = page.getByText('Simulate paste protection', {exact: true});
-  await expect(menu).toBeVisible();
-  await expect(action).toBeHidden();
-  const menuBounds = await menu.boundingBox();
-  await page.mouse.click(menuBounds.x + menuBounds.width / 2, menuBounds.y + menuBounds.height / 2);
-  await expect(action).toBeVisible();
-  await page.screenshot({path: testInfo.outputPath('example-menu.png')});
-  const actionBounds = await action.boundingBox();
-  await page.mouse.click(actionBounds.x + actionBounds.width / 2, actionBounds.y + actionBounds.height / 2);
-  await expect(page.getByText('Paste this text?', {exact: true})).toBeVisible();
-  await expect(page.getByText(/echo 'Paste protection example: ␛\[201~'/)).toBeVisible();
-  await page.screenshot({path: testInfo.outputPath('example-paste-protection.png')});
+  await expect(screen(page)).toHaveAttribute('aria-label', /ABC45\n.*echo -e "12345\\rABC"\nABC45\n/s);
 });
 
 test('composition commits once and resize preserves terminal content', async ({page}) => {
   await page.keyboard.type('echo ');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ echo$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*echo$/);
   const editor = terminalEditor(page);
   await editor.evaluate(element => {
     element.dispatchEvent(new CompositionEvent('compositionstart', {data: '', bubbles: true}));
@@ -170,11 +158,13 @@ test('paste confirmation follows bracketed mode and sends only approved text', a
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   }
 
-  await pasteText(page, 'echo bracketed\npaste');
-  await expect(screen(page)).toHaveAttribute('aria-label', /echo bracketed paste$/);
+  // Enable bracketed paste mode first (BusyBox ash starts with mode 2004 off).
+  await command(page, 'printf "\\033[?2004h"');
+  await expect.poll(viewport).toMatch(/2004h".*[#\$]\s*$/s);
+
+  await pasteText(page, 'echo bracketed\necho paste\n');
   await expect(cancelButton).toHaveCount(0);
-  await page.keyboard.press('Enter');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\nbracketed paste\n/);
+  await expect.poll(viewport).toMatch(/\npaste\n.*[#\$]\s*$/s);
 
   const beforeCancel = await viewport();
   await pasteText(page, 'echo cancelled\x1b[201~\n');
@@ -186,15 +176,15 @@ test('paste confirmation follows bracketed mode and sends only approved text', a
   await expect(() => focusTerminal(page, 500)).toPass({timeout: 5000});
   expect(await viewport()).toBe(beforeCancel);
 
-  await command(page, 'echo -e "\\e[?2004l"');
-  await expect.poll(viewport).toMatch(/2004l"\n\nguest:~ \$$/);
+  await command(page, 'printf "\\033[?2004l"');
+  await expect.poll(viewport).toMatch(/2004l".*[#\$]\s*$/s);
   const beforeApproval = await viewport();
   await pasteText(page, 'echo approved one\necho approved two\r');
   await expect(cancelButton).toBeVisible();
   expect(await viewport()).toBe(beforeApproval);
   await page.screenshot({path: testInfo.outputPath('paste-confirmation.png')});
   await clickDialogButton(/^Paste$/);
-  await expect.poll(viewport).toMatch(/\napproved one\n.*\napproved two\n/);
+  await expect.poll(viewport).toMatch(/\napproved one\n.*\napproved two\n/s);
   await page.screenshot({path: testInfo.outputPath('paste-approved.png')});
 });
 
@@ -319,7 +309,7 @@ test.describe('browser language and color scheme defaults', () => {
   test.use({locale: 'zh-CN', colorScheme: 'light'});
   test('chrome follows Chinese locale and light appearance', async ({page}) => {
     await expect(chromeButton(page, /^清屏$/)).toBeVisible();
-    await expect(chromeButton(page, /^运行示例$/)).toBeVisible();
+    await expect(chromeButton(page, /^粘贴$/)).toBeVisible();
     await expect(chromeButton(page, /^跟随系统$/)).toBeVisible();
     await expect(page.getByRole('switch', {name: '选中时复制', exact: true})).toBeVisible();
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(250, 250, 251)');
@@ -334,17 +324,17 @@ test('compact layout extra keys complete, recall and cancel input without losing
   await expect(page.locator('canvas')).toHaveJSProperty('clientHeight', 850);
   await focusTerminal(page);
   await page.keyboard.type('pw');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ pw$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*pw$/);
   const tab = await chromeButton(page, /^TAB$/).boundingBox();
   await page.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2);
   await expect(terminalEditor(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\n\/home\/guest\n/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /\n\/root\n/);
   await clickChrome(page, /^▲$/);
-  await expect(screen(page)).toHaveAttribute('aria-label', /\$ pwd$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /[#\$]\s*pwd$/);
   await clickChrome(page, /^CTRL$/);
   await page.keyboard.type('c');
-  await expect(screen(page)).toHaveAttribute('aria-label', /\^C\nguest:~ \$$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /\^C\n+[^\n]*[#\$]\s*$/);
   await command(page, 'echo ordinary');
   await expect(screen(page)).toHaveAttribute('aria-label', /\nordinary\n/);
   await page.setViewportSize({width: 1280, height: 900});
@@ -354,6 +344,7 @@ test('compact layout extra keys complete, recall and cancel input without losing
 
 test('Ctrl hover underlines links and releasing Ctrl restores the text', async ({page}) => {
   await clickChrome(page, /^Clear$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /^[^\n]*[#\$]\s*$/);
   await command(page, 'echo https://example.com');
   await expect(screen(page)).toHaveAttribute('aria-label', /\nhttps:\/\/example\.com\n/);
   const box = await screen(page).boundingBox();
@@ -383,6 +374,7 @@ test('Ctrl hover underlines links and releasing Ctrl restores the text', async (
 
 test('copy on select toggle copies on release and keeps selection active', async ({page}, testInfo) => {
   await clickChrome(page, /^Clear$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /^[^\n]*[#\$]\s*$/);
   await command(page, 'echo copy_target');
   await expect(screen(page)).toHaveAttribute('aria-label', /\ncopy_target\n/);
 
@@ -463,6 +455,7 @@ test('copy on select toggle copies on release and keeps selection active', async
 
 test('context menu copy shows copied feedback', async ({page}, testInfo) => {
   await clickChrome(page, /^Clear$/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /^[^\n]*[#\$]\s*$/);
   await command(page, 'echo explicit_copy');
   await expect(screen(page)).toHaveAttribute('aria-label', /\nexplicit_copy\n/);
 
@@ -514,4 +507,72 @@ test('context menu copy shows copied feedback', async ({page}, testInfo) => {
   // Compose Web's closed DropdownMenu popup keeps the DOM a11y tree on its items while the Snackbar renders on canvas.
   await expect.poll(async () => (await page.screenshot({clip: snackbarClip})).equals(beforeCopy)).toBe(false);
   await page.screenshot({path: testInfo.outputPath('copy-feedback.png')});
+});
+
+test('shell exit shows restart banner and license notice is accessible', async ({page, request}) => {
+  await expect(chromeButton(page, /Licenses \(GPL-2\.0 \/ MIT\)/)).toBeVisible();
+  const licenseResp = await request.get(new URL('licenses/THIRD-PARTY.md', page.url()).href);
+  expect(licenseResp.status()).toBe(200);
+  expect(await licenseResp.text()).toContain('Linux');
+  const vimLicenseResp = await request.get(new URL('licenses/LICENSE-vim', page.url()).href);
+  expect(vimLicenseResp.status()).toBe(200);
+  expect(await vimLicenseResp.text()).toContain('VIM LICENSE');
+
+  await command(page, 'exit');
+  await expect(page.getByText('Shell exited with status 0', {exact: true})).toBeVisible();
+  await clickChrome(page, /^Restart$/);
+  await expect(page.getByText('Shell exited with status 0', {exact: true})).toBeHidden();
+  await expect(screen(page)).toHaveAttribute('aria-label', PROMPT_RE);
+  await focusTerminal(page);
+  await command(page, 'echo restarted');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\nrestarted\n/);
+});
+
+test('sample filesystem and Vim editor work interactively', async ({page}, testInfo) => {
+  await expect(screen(page)).toHaveAttribute('aria-label', /libghostty-cmp.*Vim/);
+  await command(page, 'echo $TERM');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\nxterm-ghostty\n/);
+
+  await command(page, 'ls');
+  await expect(screen(page)).toHaveAttribute('aria-label', /README\.md/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /examples/);
+  await expect(screen(page)).toHaveAttribute('aria-label', /scripts/);
+
+  await command(page, 'vim --version | head -n 5');
+  await expect(screen(page)).toHaveAttribute('aria-label', /VIM - Vi IMproved/);
+
+  await command(page, 'vim README.md');
+  await expect(screen(page)).toHaveAttribute('aria-label', /Welcome to libghostty-cmp/);
+  expect(await screen(page).getAttribute('aria-label')).not.toContain('Error detected');
+  await page.keyboard.type(':q');
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).toHaveAttribute('aria-label', PROMPT_RE);
+
+  await command(page, 'vim examples/hello.kt');
+  await expect(screen(page)).toHaveAttribute('aria-label', /fun TerminalScreen/);
+  expect(await screen(page).getAttribute('aria-label')).not.toContain('Error detected');
+  await page.screenshot({path: testInfo.outputPath('vim-hello-kt.png')});
+  await page.keyboard.type(':q');
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).toHaveAttribute('aria-label', PROMPT_RE);
+  await command(page, 'echo after-vim');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\nafter-vim\n/);
+});
+
+test('mouse wheel scrolls by a few rows instead of jumping to top or bottom', async ({page}) => {
+  await command(page, 'seq 1 120 | sed "s/^/LINE_/"');
+  await expect(screen(page)).toHaveAttribute('aria-label', /\nLINE_120\n/);
+
+  const box = await screen(page).boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => await screen(page).getAttribute('aria-label')).not.toContain('\nLINE_120\n');
+  const afterUp = await screen(page).getAttribute('aria-label');
+  expect(afterUp).not.toContain('\nLINE_1\n');
+  expect(afterUp).toMatch(/\nLINE_11\d\n/);
+
+  await page.mouse.wheel(0, 100);
+  await expect(screen(page)).toHaveAttribute('aria-label', /\nLINE_120\n/);
 });

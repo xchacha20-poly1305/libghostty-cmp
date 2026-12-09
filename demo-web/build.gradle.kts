@@ -1,34 +1,58 @@
 import org.jetbrains.dokka.gradle.tasks.DokkaGeneratePublicationTask
 import org.jetbrains.kotlin.gradle.ExperimentalJsTestDsl
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
+    id("demo.vim.web")
 }
 
+val demoVim = the<DemoVimWebExtension>()
+
 val ghosttyWasm = configurations.create("ghosttyWasm") { isCanBeConsumed = false }
+val ghosttyTerminfo = configurations.create("ghosttyTerminfo") { isCanBeConsumed = false }
 dependencies {
     add(ghosttyWasm.name, project(mapOf("path" to ":library", "configuration" to "ghosttyWasmBinary")))
+    add(ghosttyTerminfo.name, project(mapOf("path" to ":library-extras", "configuration" to "ghosttyTerminfoBinary")))
 }
 val copyGhosttyWasm = tasks.register<Sync>("copyGhosttyWasm") {
     from(ghosttyWasm)
     into(layout.buildDirectory.dir("ghostty-wasm"))
 }
 
-kotlin {
-    js {
-        browser {
-            @OptIn(ExperimentalJsTestDsl::class)
-            test {
-                chromium()
-                firefox()
-                webkit()
-            }
-        }
-        binaries.executable()
+val packageDemoRootfs = tasks.register<Tar>("packageDemoRootfs") {
+    archiveFileName.set("demo-rootfs.tar.gz")
+    destinationDirectory.set(layout.buildDirectory.dir("demo-rootfs"))
+    compression = Compression.GZIP
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+
+    from(demoVim.binary.flatMap { it.outputDir }) {
+        include("vim")
+        into("usr/local/bin")
+        filePermissions { unix("0755") }
     }
+    from(ghosttyTerminfo) {
+        include("xterm-ghostty")
+        into("usr/share/terminfo/x")
+    }
+    from(demoVim.runtime.flatMap { it.outputDir.map { dir -> dir.dir("runtime") } }) {
+        into("usr/local/share/vim")
+    }
+    from(rootProject.layout.projectDirectory.dir("demo-fs")) {
+        into("root")
+        filesMatching("scripts/*.sh") {
+            permissions { unix("0755") }
+        }
+    }
+    from(layout.projectDirectory.file("rootfs/profile")) {
+        rename { ".profile" }
+        into("root")
+    }
+}
+
+kotlin {
     wasmJs {
         browser {
             @OptIn(ExperimentalJsTestDsl::class)
@@ -40,32 +64,22 @@ kotlin {
         }
         binaries.executable()
     }
-    @OptIn(ExperimentalKotlinGradlePluginApi::class)
-    applyDefaultHierarchyTemplate {
-        common {
-            group("web") {
-                withJs()
-                withWasmJs()
-            }
-        }
-    }
     sourceSets {
-        named("webMain").dependencies {
-            implementation(libs.kotlinx.browser)
-        }
         commonMain.dependencies {
-            implementation(project(":demo-shared"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.components.resources)
         }
-        named("webMain") {
+        named("wasmJsMain") {
             resources.srcDir(copyGhosttyWasm)
-        }
-        named("webMain").dependencies {
-            implementation(project(":library-compose"))
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.ui)
+            resources.srcDir(packageDemoRootfs.map { it.destinationDirectory })
+            dependencies {
+                implementation(libs.kotlinx.browser)
+                npm("unkernel", "0.3.0-261208-e33fa0c")
+                implementation(project(":library-compose"))
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.ui)
+            }
         }
     }
 }
@@ -74,58 +88,31 @@ compose.resources {
     packageOfResClass = "io.github.xchacha20_poly1305.libghostty.demo.resources"
 }
 
-val offlinePackages = listOf("js" to "js", "wasm" to "wasmJs").associate { (name, target) ->
-    val title = name.replaceFirstChar { it.uppercase() }
-    val directory = layout.buildDirectory.dir("offline/$name")
-    val skiko = tasks.named("unpackSkikoRuntimeFor${target.replaceFirstChar { it.uppercase() }}")
-        .map { it.outputs.files.singleFile.resolve("skiko.wasm") }
-    val pack = tasks.register<Exec>("package${title}Offline") {
-        dependsOn("${target}BrowserDistribution")
-        val distribution = layout.buildDirectory.dir("dist/$target/productionExecutable")
-        inputs.dir(distribution)
-        inputs.files("scripts/package-offline.py", "scripts/offline-runtime.js")
-        inputs.file(skiko)
-        inputs.property("target", name)
-        outputs.dir(directory)
-        workingDir(rootProject.projectDir)
-        commandLine(
-            "python3", project.file("scripts/package-offline.py").absolutePath,
-            distribution.get().asFile.absolutePath, directory.get().asFile.absolutePath,
-            "--skiko", skiko.get().absolutePath,
-            "--target", name,
-        )
-    }
-    val zip = tasks.register<Zip>("${name}OfflineZip") {
-        dependsOn(pack)
-        from(directory)
-        archiveFileName.set(providers.gradleProperty("VERSION_NAME").map {
-            "demo-web-$name-$it.zip"
-        })
-        destinationDirectory.set(layout.buildDirectory.dir("distributions"))
-    }
-    name to (pack to zip)
-}
-
-tasks.register("offlineZip") {
-    group = "distribution"
-    description = "Build both standalone Kotlin/JS and Kotlin/Wasm offline ZIPs."
-    dependsOn(offlinePackages.values.map { it.second })
-}
-
 val dokkaHtml = rootProject.tasks.named<DokkaGeneratePublicationTask>("dokkaGeneratePublicationHtml")
+val wasmDist = tasks.named("wasmJsBrowserDistribution")
 tasks.register<Sync>("preparePages") {
     group = "distribution"
-    description = "Assemble the API documentation and browser demos for GitHub Pages."
+    description = "Assemble the API documentation and browser demo for GitHub Pages."
+    dependsOn(wasmDist)
     from(dokkaHtml.flatMap { it.outputDirectory })
-    offlinePackages.forEach { (name, tasks) ->
-        from(tasks.first) {
-            into("demo/$name")
-            filesMatching("index.html") {
-                filter { line ->
-                    line.replace("<html lang=\"en\"", "<html lang=\"en\" data-pages-docs=\"../../index.html\"")
-                }
+    from(wasmDist) {
+        into("demo/wasm")
+        filesMatching("index.html") {
+            filter { line ->
+                line.replace(
+                    "<html lang=\"en\">",
+                    "<html lang=\"en\" data-kotlin-target=\"wasm\" data-pages-docs=\"../../index.html\">",
+                )
             }
         }
+    }
+    from(rootProject.layout.buildDirectory.dir("wasm/node_modules/unkernel")) {
+        include("LICENSE", "LICENSE-MIT", "THIRD-PARTY.md")
+        into("demo/wasm/licenses")
+    }
+    from(demoVim.runtime.flatMap { it.outputDir }) {
+        include("LICENSE-vim")
+        into("demo/wasm/licenses")
     }
     into(layout.buildDirectory.dir("pages"))
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -80,3 +81,11 @@ internal actual fun rememberPlatformClipboard(): GhosttyClipboard {
 
 internal actual fun Modifier.selectionMagnifier(center: () -> Offset): Modifier =
     magnifier(sourceCenter = { center() })
+
+internal actual fun wheelScrollRows(
+    event: PointerEvent,
+    deltaY: Float,
+    density: Float,
+    cellHeight: Float,
+    visibleRows: Int,
+): Float = deltaY * WHEEL_SCROLL_ROWS

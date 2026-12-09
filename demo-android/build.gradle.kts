@@ -3,6 +3,20 @@ import com.android.build.api.artifact.SingleArtifact
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("demo.android.native")
+    id("demo.vim.android")
+}
+
+val ndkDir = androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/${libs.versions.ndk.get()}") }
+val demoAndroidNative = the<DemoAndroidNative>()
+demoAndroidNative.ndkHome.set(ndkDir)
+val demoVim = the<DemoVimAndroidExtension>()
+demoVim.ndkHome.set(ndkDir)
+
+val prepareDemoAssets = tasks.register<PrepareDemoAndroidAssetsTask>("prepareDemoAssets") {
+    demoFsDir.set(rootProject.layout.projectDirectory.dir("demo-fs"))
+    vimRuntimeDir.set(demoVim.runtime.flatMap { it.outputDir })
+    outputDir.set(layout.buildDirectory.dir("demo-assets"))
 }
 
 val demoVersion = providers.gradleProperty("VERSION_NAME").get()
@@ -44,6 +58,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    packaging {
+        jniLibs {
+            // Extract libvim.so to nativeLibraryDir so Android 10+ SELinux allows execve().
+            useLegacyPackaging = true
+        }
+    }
 }
 
 // AGP compiles apps with its built-in Kotlin, older than the libraries' Kotlin; raise it to read their metadata.
@@ -56,11 +76,18 @@ configurations.matching { it.name in setOf("kotlinCompilerClasspath", "kotlinBui
     }
 
 dependencies {
-    implementation(project(":demo-shared"))
     implementation(project(":library-compose"))
     implementation(project(":library-extras"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(demoAndroidNative.ptyJni, GhosttyOutputTask::outputDir)
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(demoVim.androidJniLibs, GhosttyOutputTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(prepareDemoAssets, GhosttyOutputTask::outputDir)
+    }
 }
 
 // Package only a signed release APK, using AGP's artifact dependency rather than a guessed output path.

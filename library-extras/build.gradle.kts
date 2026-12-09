@@ -8,6 +8,12 @@ plugins {
 
 val ghosttyAssets = the<GhosttyAssets>()
 
+configurations.create("ghosttyTerminfoBinary") {
+    isCanBeConsumed = true
+    isCanBeResolved = false
+    outgoing.artifact(ghosttyAssets.terminfo.flatMap { it.outputDir })
+}
+
 kotlin {
     android {
         namespace = "io.github.xchacha20_poly1305.libghostty.extras"

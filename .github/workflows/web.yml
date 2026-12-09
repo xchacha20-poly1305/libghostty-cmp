@@ -5,7 +5,8 @@ on:
     branches: [cmp]
     paths:
       - "demo-web/**"
-      - "demo-shared/**"
+      - "demo-fs/**"
+      - "native-vim/**"
       - "docs/**"
       - "library/**"
       - "library-compose/**"
@@ -23,7 +24,8 @@ on:
   pull_request:
     paths:
       - "demo-web/**"
-      - "demo-shared/**"
+      - "demo-fs/**"
+      - "native-vim/**"
       - "docs/**"
       - "library/**"
       - "library-compose/**"
@@ -71,19 +73,12 @@ jobs:
           path: |
             build/ghostty/zig-cache
             native/zig-pkg
-          key: ghostty-web-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-${{ hashFiles('patches/ghostty/*.patch', 'native/**/*.zig', 'native/build.zig.zon', 'buildSrc/src/main/kotlin/GhosttyNativePlugin.kt') }}
+          key: ghostty-web-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-${{ hashFiles('patches/ghostty/*.patch', 'native/**/*.zig', 'native/build.zig.zon', 'native-vim/**', 'buildSrc/src/main/kotlin/GhosttyNativePlugin.kt', 'buildSrc/src/main/kotlin/DemoVimPlugin.kt') }}
           restore-keys: |
             ghostty-web-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-
             ghostty-jni-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-
-      - name: Build both offline demos and Pages
-        run: ./gradlew :demo-web:offlineZip :demo-web:preparePages
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web-demo-offline
-          path: |
-            demo-web/build/distributions/demo-web-js-*.zip
-            demo-web/build/distributions/demo-web-wasm-*.zip
-          if-no-files-found: error
+      - name: Build both demos and Pages
+        run: ./gradlew :demo-web:preparePages
       - name: Install browser test dependencies
         working-directory: demo-web/browser-tests
         run: npm ci
@@ -104,7 +99,6 @@ jobs:
           path: |
             demo-web/browser-tests/playwright-report/
             demo-web/browser-tests/test-results/
-            demo-web/build/browser-test-packages/manifest.json
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-pages-artifact@v5
@@ -179,7 +173,6 @@ jobs:
           base_url = os.environ["PAGES_URL"].rstrip("/") + "/"
           entrypoints = {
               "": b">Quick start</h2>",
-              "demo/js/": b'data-kotlin-target="js"',
               "demo/wasm/": b'data-kotlin-target="wasm"',
           }
           for path, marker in entrypoints.items():

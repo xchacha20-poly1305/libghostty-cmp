@@ -1,9 +1,7 @@
-import {test, expect, terminalEditor} from './fixtures.js';
+import {test, expect} from './fixtures.js';
 import {demoUrl} from './urls.js';
-import {resolve} from 'node:path';
 
 test('real Wasm core keeps interleaved terminals independent across memory growth and reuse', async ({page}, testInfo) => {
-  await testInfo.attach('release-packages', {path: resolve(import.meta.dirname, '../build/browser-test-packages/manifest.json'), contentType: 'application/json'});
   await page.goto(demoUrl(testInfo));
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   const result = await page.evaluate(() => {
@@ -82,24 +80,6 @@ test('real Wasm core keeps interleaved terminals independent across memory growt
   await testInfo.attach('core-results', {body: JSON.stringify(result, null, 2), contentType: 'application/json'});
 });
 
-test.describe('offline standalone package', () => {
-  test.use({fontCache: false});
-  test('standalone package starts and accepts input with networking disabled', async ({page}, testInfo) => {
-    await page.context().setOffline(true);
-    await page.goto(demoUrl(testInfo));
-    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-    await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /Type help/);
-    await page.locator('canvas').click({position: {x: 80, y: 300}});
-    await expect(terminalEditor(page)).toBeFocused();
-    await expect(terminalEditor(page)).toBeVisible();
-    await page.keyboard.insertText('echo offline');
-    await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /echo offline$/);
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /\noffline\n/);
-    await page.screenshot({path: `test-results/offline-${testInfo.project.name}.png`});
-  });
-});
-
 test('failed core initialization clears its pending load and a reload recovers', async ({page}, testInfo) => {
   let attempts = 0;
   await page.exposeFunction('failFirstGhosttyLoad', () => attempts++ === 0);
@@ -120,6 +100,6 @@ test('failed core initialization clears its pending load and a reload recovers',
   expect(await page.evaluate(() => globalThis.__libghosttyWasmLoading === undefined && globalThis.__libghosttyWasm === undefined)).toBe(true);
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /Type help/);
+  await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /[#\$]\s*$/);
   expect(attempts).toBe(2);
 });

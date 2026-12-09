@@ -171,14 +171,16 @@ internal class GhosttyEnv(private val project: Project) {
     }
 
     /**
-     * Registers [name] as a [type] task building into [outputDir] from the ghostty source and adds its output to
-     * the `ghosttyPrebuilt` export, under [name]. With `GHOSTTY_PREBUILT`, registers [name] as a
-     * [GhosttyPrebuiltTask] copying that export's output instead, so the build needs neither zig nor the source.
+     * Registers [name] as a [type] task building into [outputDir] (optionally depending on the ghostty source when
+     * [requiresSource] is true) and adds its output to the `ghosttyPrebuilt` export, under [name]. With
+     * `GHOSTTY_PREBUILT`, registers [name] as a [GhosttyPrebuiltTask] copying that export's output instead, so the
+     * build needs neither zig nor the source.
      */
     fun <T : GhosttyOutputTask> register(
         name: String,
         type: Class<T>,
         outputDir: Provider<Directory>,
+        requiresSource: Boolean = true,
         configure: T.() -> Unit,
     ): TaskProvider<GhosttyOutputTask> {
         val prebuilt = prebuiltDir
@@ -189,7 +191,9 @@ internal class GhosttyEnv(private val project: Project) {
             }
         } else {
             val task = project.tasks.register(name, type) {
-                dependsOn(source)
+                if (requiresSource) {
+                    dependsOn(source)
+                }
                 this.outputDir.set(outputDir)
                 configure()
             }

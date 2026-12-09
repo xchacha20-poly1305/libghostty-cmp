@@ -35,7 +35,7 @@ test-android: ## Run Android instrumented tests on a connected device/emulator
 	$(GRADLEW) $(GRADLE_FLAGS) :library:connectedAndroidDeviceTest :library-extras:connectedAndroidDeviceTest $(if $(TEST),--tests '$(TEST)',)
 
 test-web-unit: ## Run JS and Wasm unit tests in Kotlin's built-in Playwright runner
-	$(GRADLEW) $(GRADLE_FLAGS) :library:jsBrowserTest :library:wasmJsBrowserTest :demo-shared:jsBrowserTest :demo-shared:wasmJsBrowserTest $(if $(TEST),--tests '$(TEST)',)
+	$(GRADLEW) $(GRADLE_FLAGS) :library:jsBrowserTest :library:wasmJsBrowserTest $(if $(TEST),--tests '$(TEST)',)
 
 shrink-check: ## Verify R8 keep rules and JNI loading
 	$(GRADLEW) $(GRADLE_FLAGS) :shrink-check:shrinkCheck
@@ -49,8 +49,8 @@ demo-desktop: ## Run the desktop terminal demo
 demo-android: ## Install the Android debug demo on a connected device/emulator
 	$(GRADLEW) $(GRADLE_FLAGS) :demo-android:installDebug
 
-demo-web: ## Build standalone web offline ZIPs and Pages output
-	$(GRADLEW) $(GRADLE_FLAGS) :demo-web:offlineZip :demo-web:preparePages
+demo-web: ## Build web demos and Pages output
+	$(GRADLEW) $(GRADLE_FLAGS) :demo-web:preparePages
 
 demo-web-dev: ## Preview demo web
 	$(GRADLEW) $(GRADLE_FLAGS) :demo-web:wasmJsBrowserDevelopmentRun

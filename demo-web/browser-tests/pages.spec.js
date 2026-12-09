@@ -19,7 +19,7 @@ test('English documentation links to the real demo and back', async ({page, requ
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#sideMenu').getByRole('link', {name: 'libghostty', exact: true})).toBeVisible();
-  await expect(demoLinks.getByRole('link')).toHaveCount(2);
+  await expect(demoLinks.getByRole('link')).toHaveCount(1);
   await expect(content.getByRole('heading', {name: 'Quick start', exact: true})).toBeVisible();
   await expect(content.getByText('The API is unstable and may change in future releases.')).toBeVisible();
   await expect(content.locator('a[download], a[href$=".zip"]')).toHaveCount(0);
@@ -45,7 +45,7 @@ test('English documentation links to the real demo and back', async ({page, requ
     expect(response.status()).toBe(404);
   }
 
-  await demoLinks.getByRole('link', {name: target === 'js' ? 'Kotlin/JS demo' : 'Kotlin/Wasm demo'}).click();
+  await demoLinks.getByRole('link', {name: 'Kotlin/Wasm demo'}).click();
   await expect(page).toHaveURL(new URL(`demo/${target}/`, docsHome).href);
   await expect(page.locator('html')).toHaveAttribute('data-kotlin-target', target);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
@@ -54,8 +54,8 @@ test('English documentation links to the real demo and back', async ({page, requ
   await page.mouse.move(0, 0);
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await page.getByRole('button', {name: /^运行示例$/}).dispatchEvent('click');
-  await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /True-color gradient/);
+  await expect(page.getByRole('button', {name: /^清屏$/})).toBeVisible();
+  await expect(page.locator('#demo-terminal')).toHaveAttribute('aria-label', /libghostty-cmp.*Vim/);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.screenshot({path: testInfo.outputPath('demo.png')});
 

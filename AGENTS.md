@@ -26,13 +26,13 @@ copies the native outputs from there and needs none of zig, tic, the NDK or the 
 
 - Build everything: `./gradlew assemble`
 - Desktop tests (JVM, no device): `./gradlew :library:desktopTest :library-extras:desktopTest`
-- Browser unit tests (JS and Wasm via Kotlin's Playwright runner): `./gradlew :library:jsBrowserTest :library:wasmJsBrowserTest :demo-shared:jsBrowserTest :demo-shared:wasmJsBrowserTest` (or `make test-web-unit`)
+- Browser unit tests (JS and Wasm via Kotlin's Playwright runner): `./gradlew :library:jsBrowserTest :library:wasmJsBrowserTest` (or `make test-web-unit`)
 - Android tests (need a device/emulator): `./gradlew :library:connectedAndroidDeviceTest :library-extras:connectedAndroidDeviceTest`
 - Single test class: `./gradlew :library:desktopTest --tests '*GhosttyVtBridgeTest'`
 - Keep rules: `./gradlew :shrink-check:shrinkCheck` shrinks a minimal consumer with R8 and loads the JNI library
 - Bridge only: prepare sources with `./gradlew ghosttySource`, then `cd native && zig build -Dtarget=x86_64-linux-gnu` (`ANDROID_NDK_HOME` for Android targets);
   `zig build gen-kotlin` writes the generated Kotlin enums
-- Try it by hand: `./gradlew :demo-desktop:run` (shell through pty4j), `:demo-android:installDebug` (echo session)
+- Try it by hand: `./gradlew :demo-desktop:run` (shell through pty4j), `:demo-android:installDebug` (`/system/bin/sh` over a Zig JNI Linux PTY)
 - API documentation: `make docs` runs `:dokkaGeneratePublicationHtml` and prints the HTTP preview command.
   `make pages` assembles the full site.
 - Publish snapshot: `./gradlew publishToMavenCentral` (release: `publishAndReleaseToMavenCentral -PVERSION_NAME=x.y.z`)
@@ -114,19 +114,16 @@ before constructing a session. Kotlin Archive (`.kar.xz`) combines the browser v
 `:library` and `:library-compose`.
 The core root publication attaches a single shared binary with classifier `ghostty-vt` and extension `wasm`.
 
-`:demo-web:offlineZip` builds a static package that must open directly through file:// without a local server.
-Webpack adapts Skiko's loader before minification; the packager converts runtime assets into classic
-script data. Keep its loader-contract assertions. Never replace the offline contract with a local server.
+`:demo-web` is Wasm-only (`wasmJs`) and runs a real BusyBox/Linux shell in the browser via `unkernel` (1-CPU UP mode, requiring WebAssembly JSPI; bundled `unkernel.wasm` is GPL-2.0-only and isolated to the unpublished demo, with notices in `demo-web/LICENSE` and `licenses/`).
 CJK and emoji fonts may be fetched from Google Fonts and jsDelivr when online; the bundled Latin face is local.
 `:demo-web:preparePages` assembles `demo-web/build/pages` with the aggregated English Dokka
-documentation at the root and both demo outputs at `demo/js/` and `demo/wasm/`. Pages has no ZIP files.
+documentation at the root and the Wasm demo output at `demo/wasm/`.
 The `cmp` workflow mirrors the tested Pages artifact to `gh-pages` and deploys it through GitHub Actions.
-Release ZIPs are `demo-web-js-<version>.zip` and `demo-web-wasm-<version>.zip`.
 The web demo chrome is Compose Multiplatform (language: browser locale, Chinese or English;
 appearance: system / light / dark). `.github/workflows/web.yml` gates publication on the
-Pages Playwright tests for JS and Wasm in Chromium, Firefox and WebKit. Run `make demo-web`,
+Pages Playwright tests for Wasm in Chromium, Firefox and WebKit. Run `make demo-web`,
 then `npm ci`, `npx playwright install` and `npm test` from `demo-web/browser-tests` for the
-full suite, including the standalone ZIP tests for keyboard input, IME, clear-button focus,
-completion, Unicode/emoji, paste and resizing. Preserve reports, screenshots and failure traces.
+full suite covering keyboard input, IME, clear-button focus, completion, Unicode/emoji, paste,
+exit/restart, and resizing. Preserve reports, screenshots and failure traces.
 For faster local runs and concise output, pass `--workers=<N>`, `--reporter=dot`, and filter `[WebServer]`
 lines (for example, `npx playwright test --workers=6 --reporter=dot 2>&1 | grep -v '^\[WebServer\]'`).

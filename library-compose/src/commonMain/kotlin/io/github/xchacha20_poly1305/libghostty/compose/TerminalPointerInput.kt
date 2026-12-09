@@ -29,7 +29,6 @@ import io.github.xchacha20_poly1305.libghostty.GhosttyMouseButton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 internal fun Modifier.terminalPointerInput(
     controller: TerminalController,
@@ -88,14 +87,24 @@ internal fun Modifier.terminalPointerInput(
     }
 }.pointerInput(controller) {
     awaitPointerEventScope {
+        var pendingRows = 0f
         while (true) {
             val event = awaitPointerEvent()
             if (event.type != PointerEventType.Scroll) continue
             val change = event.changes.firstOrNull() ?: continue
             val delta = change.scrollDelta.y
             if (delta == 0f) continue
-            val rows = (if (delta > 0) WHEEL_SCROLL_ROWS else -WHEEL_SCROLL_ROWS) * maxOf(1, abs(delta).toInt())
-            controller.scrollContent(rows, controller.cellAt(change.position))
+            val cellHeight = controller.glyphs?.cellHeight?.toFloat() ?: 0f
+            val step = wheelScrollRows(event, delta, controller.density, cellHeight, controller.render.rows)
+            if ((pendingRows > 0f && step < 0f) || (pendingRows < 0f && step > 0f)) {
+                pendingRows = 0f
+            }
+            pendingRows += step
+            val rows = pendingRows.toInt()
+            if (rows != 0) {
+                pendingRows -= rows
+                controller.scrollContent(rows, controller.cellAt(change.position))
+            }
             change.consume()
         }
     }
@@ -436,6 +445,6 @@ private suspend fun AwaitPointerEventScope.dragSelectionHandle(
     return true
 }
 
-private const val WHEEL_SCROLL_ROWS = 3
+internal const val WHEEL_SCROLL_ROWS = 3
 private const val PINCH_SCALE_STEP = 0.1f
 private const val PROGRAM_FLING_SCALE = 0.25f

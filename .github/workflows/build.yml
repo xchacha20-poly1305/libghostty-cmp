@@ -80,7 +80,7 @@ jobs:
           path: |
             build/ghostty/zig-cache
             native/zig-pkg
-          key: ghostty-jni-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-${{ hashFiles('patches/ghostty/*.patch', 'native/**/*.zig', 'native/build.zig.zon', 'buildSrc/src/main/kotlin/GhosttyNativePlugin.kt') }}
+          key: ghostty-jni-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-${{ hashFiles('patches/ghostty/*.patch', 'native/**/*.zig', 'native/build.zig.zon', 'native-vim/**', 'demo-android/native/**', 'buildSrc/src/main/kotlin/GhosttyNativePlugin.kt', 'buildSrc/src/main/kotlin/DemoAndroidNativePlugin.kt', 'buildSrc/src/main/kotlin/DemoVimPlugin.kt') }}
           restore-keys: ghostty-jni-${{ env.ZIG_VERSION }}-${{ steps.ghostty.outputs.commit }}-
       - name: Build the native outputs
         run: ./gradlew ghosttyPrebuilt
@@ -175,7 +175,7 @@ jobs:
         run: echo "ORG_GRADLE_PROJECT_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Run the desktop tests
         shell: bash
-        run: ./gradlew :library:desktopTest :library-extras:desktopTest :demo-desktop:test :demo-shared:desktopTest
+        run: ./gradlew :library:desktopTest :library-extras:desktopTest :demo-desktop:test
       - name: Load the library after R8
         shell: bash
         run: ./gradlew :shrink-check:shrinkCheck
@@ -246,25 +246,7 @@ jobs:
           ./gradlew :library:kotlinInstallPlaywrightChromium :library:kotlinInstallPlaywrightFirefox :library:kotlinInstallPlaywrightWebkit
           node build/js/node_modules/playwright/cli.js install-deps chromium firefox webkit
       - name: Run the JS and Wasm browser unit tests
-        run: ./gradlew :library:jsBrowserTest :library:wasmJsBrowserTest :demo-shared:jsBrowserTest :demo-shared:wasmJsBrowserTest
-
-  web-demo-release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: native
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      - name: Build the versioned JS and Wasm offline demos
-        shell: bash
-        run: ./gradlew :demo-web:offlineZip -PVERSION_NAME="${GITHUB_REF_NAME#v}"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web-demo-release
-          path: |
-            demo-web/build/distributions/demo-web-js-*.zip
-            demo-web/build/distributions/demo-web-wasm-*.zip
-          if-no-files-found: error
+        run: ./gradlew :library:jsBrowserTest :library:wasmJsBrowserTest
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -273,7 +255,6 @@ jobs:
       - desktop-test
       - android-test
       - web-test
-      - web-demo-release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -295,11 +276,6 @@ jobs:
           pattern: desktop-demo-*
           path: desktop-demo-jars
           merge-multiple: true
-      - name: Download the JS and Wasm offline demos
-        uses: actions/download-artifact@v8
-        with:
-          name: web-demo-release
-          path: web-demo-release
       - name: Download the Android demo
         uses: actions/download-artifact@v8
         with:
@@ -321,7 +297,6 @@ jobs:
           esac
           gh release create "$GITHUB_REF_NAME" \
             desktop-demo-jars/*.jar \
-            web-demo-release/*.zip \
             android-demo-release/*.apk \
             --title "$GITHUB_REF_NAME" \
             --notes "ghostty commit: $(sed -n 's/^GHOSTTY_COMMIT=//p' gradle.properties)" \

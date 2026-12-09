@@ -16,5 +16,17 @@ gradlePlugin {
             id = "ghostty.native"
             implementationClass = "GhosttyNativePlugin"
         }
+        register("demoAndroidNative") {
+            id = "demo.android.native"
+            implementationClass = "DemoAndroidNativePlugin"
+        }
+        register("demoVimWeb") {
+            id = "demo.vim.web"
+            implementationClass = "DemoVimWebPlugin"
+        }
+        register("demoVimAndroid") {
+            id = "demo.vim.android"
+            implementationClass = "DemoVimAndroidPlugin"
+        }
     }
 }

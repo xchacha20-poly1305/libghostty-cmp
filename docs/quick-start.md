@@ -4,7 +4,6 @@ Use the Ghostty terminal emulator in an Android, desktop JVM, or browser applica
 
 **The API is unstable and may change in future releases.** Updates may require changes to your application.
 
-- <a href="demo/js/">Kotlin/JS demo</a>
 - <a href="demo/wasm/">Kotlin/Wasm demo</a>
 
 ## Quick start

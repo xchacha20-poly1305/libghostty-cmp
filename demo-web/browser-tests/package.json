@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "pretest": "python3 prepare-artifacts.py",
     "test": "playwright test"
   },
   "devDependencies": {

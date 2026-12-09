@@ -10,6 +10,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.TaskProvider
 import org.gradle.process.ExecOperations
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -193,12 +194,18 @@ class GhosttyAssetsPlugin : Plugin<Project> {
 
         project.extensions.add(
             "ghosttyAssets",
-            GhosttyAssets(project.files(root).builtBy(ghosttyThemes, ghosttyTerminfo)),
+            GhosttyAssets(
+                resourceDir = project.files(root).builtBy(ghosttyThemes, ghosttyTerminfo),
+                terminfo = ghosttyTerminfo,
+            ),
         )
     }
 }
 
-class GhosttyAssets(val resourceDir: FileCollection) {
+class GhosttyAssets(
+    val resourceDir: FileCollection,
+    val terminfo: TaskProvider<GhosttyOutputTask>,
+) {
     companion object {
         const val PACKAGE_PATH = "io/github/xchacha20_poly1305/libghostty/extras"
     }

@@ -1,0 +1,16 @@
+{
+  "terminal": "libghostty-cmp",
+  "renderer": "Compose Multiplatform",
+  "features": {
+    "truecolor": true,
+    "graphemeClusters": true,
+    "mouseTracking": "sgr",
+    "bracketedPaste": true,
+    "osc8Hyperlinks": true
+  },
+  "editor": {
+    "name": "vim",
+    "colorscheme": "habamax",
+    "tabSize": 4
+  }
+}
