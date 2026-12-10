@@ -1,9 +1,12 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import org.gradle.jvm.tasks.Jar
 import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.dokka.gradle.engine.plugins.DokkaHtmlPluginParameters
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPublicationFormat
+import org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinImportMapGenerateTask
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -56,6 +59,34 @@ allprojects {
     tasks.withType<AbstractArchiveTask>().configureEach {
         isPreserveFileTimestamps = false
         isReproducibleFileOrder = true
+    }
+    // Kotlin 2.5.0's KotlinImportMapGenerateTask scans all non-symlink entries in node_modules
+    // (including .bin) and resolves only "module"/"main" (ignoring "exports"). Remove unkernel's
+    // .bin directory and add "module" to unkernel/package.json from its browser default export.
+    tasks.withType<KotlinImportMapGenerateTask>().configureEach {
+        val nodeModules = nodeModulesDirectory
+        doFirst {
+            val modulesDir = nodeModules.get().asFile
+            val binDir = modulesDir.resolve(".bin")
+            if (binDir.isDirectory && binDir.listFiles()?.all { it.name.startsWith("unkernel") } == true) {
+                binDir.deleteRecursively()
+            }
+            val pkgFile = modulesDir.resolve("unkernel/package.json")
+            if (!pkgFile.isFile) return@doFirst
+            @Suppress("UNCHECKED_CAST")
+            val pkg = JsonSlurper().parse(pkgFile) as? MutableMap<String, Any?> ?: return@doFirst
+            if (pkg["module"] != null || pkg["main"] != null) return@doFirst
+            val exports = pkg["exports"] as? Map<*, *> ?: return@doFirst
+            val rootExport = exports["."] as? Map<*, *> ?: return@doFirst
+            val defaultTarget = rootExport["default"]
+            val entry = when (defaultTarget) {
+                is String -> defaultTarget
+                is Map<*, *> -> defaultTarget["default"] as? String
+                else -> null
+            } ?: return@doFirst
+            pkg["module"] = entry
+            pkgFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(pkg)) + "\n")
+        }
     }
 }
 
