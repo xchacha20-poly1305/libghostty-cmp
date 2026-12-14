@@ -33,6 +33,26 @@ internal interface GlyphPainter {
         bold: Boolean,
         italic: Boolean,
     )
+
+    /**
+     * Draws a run of printable ASCII characters (`0x21..0x7E`) sharing a row, color and style at their exact
+     * column positions (`columns[i] * cellWidth`).
+     */
+    fun drawAsciiRun(
+        canvas: Canvas,
+        chars: CharArray,
+        columns: IntArray,
+        count: Int,
+        cellWidth: Float,
+        baselineY: Float,
+        color: Int,
+        bold: Boolean,
+        italic: Boolean,
+    ) {
+        for (i in 0 until count) {
+            draw(canvas, chars, i, 1, columns[i] * cellWidth, baselineY, color, bold, italic)
+        }
+    }
 }
 
 internal expect fun GlyphPainter(fontFamily: FontFamily, fontSizePx: Float, resolver: FontFamily.Resolver): GlyphPainter

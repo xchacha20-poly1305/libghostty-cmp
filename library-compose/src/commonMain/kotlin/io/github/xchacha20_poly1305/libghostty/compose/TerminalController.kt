@@ -82,6 +82,8 @@ internal class TerminalController(
     var glyphs: GlyphPainter? by mutableStateOf(null)
         private set
 
+    internal val asciiRunScratch = AsciiRunScratch()
+
     /** The grid this controller laid out and reported to the session. */
     var columns = 0
         private set

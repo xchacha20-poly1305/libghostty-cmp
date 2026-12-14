@@ -54,6 +54,20 @@ private inline fun DrawScope.drawGrid(
     }
 }
 
+internal class AsciiRunScratch {
+    var chars = CharArray(0)
+        private set
+    var columns = IntArray(0)
+        private set
+
+    fun ensureCapacity(size: Int) {
+        if (chars.size < size) {
+            chars = CharArray(size)
+            columns = IntArray(size)
+        }
+    }
+}
+
 internal fun DrawScope.drawTerminalContent(controller: TerminalController) {
     if (controller.glyphs == null) return
     drawRect(Color(controller.render.defaultBackground))
@@ -61,7 +75,7 @@ internal fun DrawScope.drawTerminalContent(controller: TerminalController) {
         drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.BELOW_BACKGROUND)
         drawBackgrounds(render, cellWidth, cellHeight)
         drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.BELOW_TEXT)
-        drawText(render, glyphs, cellWidth, cellHeight, controller.hoveredLink()?.cells)
+        drawText(render, glyphs, cellWidth, cellHeight, controller.hoveredLink()?.cells, controller.asciiRunScratch)
         drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.ABOVE_TEXT)
     }
 }
@@ -116,44 +130,129 @@ internal fun DrawScope.drawBackgrounds(render: GhosttyRenderState, cellWidth: Fl
     }
 }
 
-private fun DrawScope.drawText(
+internal fun DrawScope.drawText(
     render: GhosttyRenderState,
     glyphs: GlyphPainter,
     cellWidth: Float,
     cellHeight: Float,
     linkCells: IntRange?,
+    scratch: AsciiRunScratch = AsciiRunScratch(),
 ) {
+    val cols = render.columns
+    if (cols == 0 || render.rows == 0) return
+    scratch.ensureCapacity(cols)
+    val runChars = scratch.chars
+    val runCols = scratch.columns
     val thickness = underlineThickness()
+    val baseline = glyphs.baseline
     drawIntoCanvas { canvas ->
         for (row in 0 until render.rows) {
             val top = row * cellHeight
+            val baselineY = top + baseline
             val chars = render.rowText(row)
-            for (col in 0 until render.columns) {
+            val rowStartCell = row * cols
+            val rowHasLink = linkCells != null &&
+                !linkCells.isEmpty() &&
+                linkCells.first < rowStartCell + cols &&
+                linkCells.last >= rowStartCell
+            var hasDecorations = rowHasLink
+
+            var runCount = 0
+            var runColor = 0
+            var runBold = false
+            var runItalic = false
+
+            for (col in 0 until cols) {
                 val flags = render.flags(col, row)
-                val length = render.textLength(col, row)
                 if (flags and (GhosttyCellFlags.SPACER or GhosttyCellFlags.INVISIBLE) != 0) {
                     continue
                 }
-                val color = textColor(render.foreground(col, row), flags)
-                val x = col * cellWidth
-                if (length > 0) {
-                    glyphs.draw(
-                        canvas, chars, render.textOffset(col, row), length, x, top + glyphs.baseline, color,
-                        bold = flags and GhosttyCellFlags.BOLD != 0,
-                        italic = flags and GhosttyCellFlags.ITALIC != 0,
+                if (!hasDecorations && (
+                        flags and (GhosttyCellFlags.UNDERLINE or GhosttyCellFlags.STRIKETHROUGH) != 0 ||
+                        render.underline(col, row) != 0
                     )
+                ) {
+                    hasDecorations = true
                 }
-                val runWidth = if (flags and GhosttyCellFlags.WIDE != 0) {
-                    cellWidth * 2
-                } else {
-                    cellWidth
+                val length = render.textLength(col, row)
+                if (length == 0) continue
+
+                val offset = render.textOffset(col, row)
+                val isWide = flags and GhosttyCellFlags.WIDE != 0
+                if (!isWide && length == 1) {
+                    val ch = chars[offset]
+                    val code = ch.code
+                    if (code == 0x20) continue
+                    if (code in 0x21..0x7E) {
+                        val color = textColor(render.foreground(col, row), flags)
+                        val bold = flags and GhosttyCellFlags.BOLD != 0
+                        val italic = flags and GhosttyCellFlags.ITALIC != 0
+                        if (runCount > 0 && (color != runColor || bold != runBold || italic != runItalic)) {
+                            glyphs.drawAsciiRun(
+                                canvas, runChars, runCols, runCount, cellWidth, baselineY,
+                                runColor, runBold, runItalic,
+                            )
+                            runCount = 0
+                        }
+                        if (runCount == 0) {
+                            runColor = color
+                            runBold = bold
+                            runItalic = italic
+                        }
+                        runChars[runCount] = ch
+                        runCols[runCount] = col
+                        runCount++
+                        continue
+                    }
                 }
-                val underline = linkUnderline(render.underline(col, row), linkCells?.contains(row * render.columns + col) == true)
-                if (flags and GhosttyCellFlags.UNDERLINE != 0 || underline != 0) {
-                    drawUnderline(x, top + cellHeight, runWidth, underline, Color(color), thickness)
+
+                if (runCount > 0) {
+                    glyphs.drawAsciiRun(
+                        canvas, runChars, runCols, runCount, cellWidth, baselineY,
+                        runColor, runBold, runItalic,
+                    )
+                    runCount = 0
                 }
-                if (flags and GhosttyCellFlags.STRIKETHROUGH != 0) {
-                    drawRect(Color(color), Offset(x, top + cellHeight / 2 - thickness / 2), Size(runWidth, thickness))
+                val color = textColor(render.foreground(col, row), flags)
+                glyphs.draw(
+                    canvas, chars, offset, length, col * cellWidth, baselineY, color,
+                    bold = flags and GhosttyCellFlags.BOLD != 0,
+                    italic = flags and GhosttyCellFlags.ITALIC != 0,
+                )
+            }
+            if (runCount > 0) {
+                glyphs.drawAsciiRun(
+                    canvas, runChars, runCols, runCount, cellWidth, baselineY,
+                    runColor, runBold, runItalic,
+                )
+            }
+
+            if (hasDecorations) {
+                for (col in 0 until cols) {
+                    val flags = render.flags(col, row)
+                    if (flags and (GhosttyCellFlags.SPACER or GhosttyCellFlags.INVISIBLE) != 0) {
+                        continue
+                    }
+                    val underline = linkUnderline(
+                        render.underline(col, row),
+                        linkCells?.contains(rowStartCell + col) == true,
+                    )
+                    val hasUnderline = flags and GhosttyCellFlags.UNDERLINE != 0 || underline != 0
+                    val hasStrike = flags and GhosttyCellFlags.STRIKETHROUGH != 0
+                    if (!hasUnderline && !hasStrike) continue
+                    val color = Color(textColor(render.foreground(col, row), flags))
+                    val x = col * cellWidth
+                    val runWidth = if (flags and GhosttyCellFlags.WIDE != 0) {
+                        cellWidth * 2
+                    } else {
+                        cellWidth
+                    }
+                    if (hasUnderline) {
+                        drawUnderline(x, top + cellHeight, runWidth, underline, color, thickness)
+                    }
+                    if (hasStrike) {
+                        drawRect(color, Offset(x, top + cellHeight / 2 - thickness / 2), Size(runWidth, thickness))
+                    }
                 }
             }
         }

@@ -21,14 +21,24 @@ class GhosttyDrawingPerformanceTest {
         val surface = Surface.makeRasterN32Premul(800, 480)
         val canvas = surface.canvas.asComposeCanvas()
         val row = "echo terminal throughput 0123456789".repeat(3).take(108).toCharArray()
+        val runChars = CharArray(row.size)
+        val runCols = IntArray(row.size)
+        var runCount = 0
+        for (i in row.indices) {
+            if (row[i] != ' ') {
+                runChars[runCount] = row[i]
+                runCols[runCount] = i
+                runCount++
+            }
+        }
         val bean = ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
         surface.use {
-            val samples = List(5) {
-                repeat(20) { drawGrid(painter, canvas, row) }
+            fun measureSamples(draw: () -> Unit): List<Sample> = List(5) {
+                repeat(20) { draw() }
                 val allocatedBefore = bean?.takeIf { it.isThreadAllocatedMemorySupported }
                     ?.currentThreadAllocatedBytes
                 val started = System.nanoTime()
-                repeat(100) { drawGrid(painter, canvas, row) }
+                repeat(100) { draw() }
                 val elapsed = System.nanoTime() - started
                 val allocatedAfter = bean?.takeIf { it.isThreadAllocatedMemorySupported }
                     ?.currentThreadAllocatedBytes
@@ -41,7 +51,31 @@ class GhosttyDrawingPerformanceTest {
                     },
                 )
             }
-            println("Ghostty desktop drawing: grid=108x24; samples=$samples")
+            val perCellSamples = measureSamples { drawGrid(painter, canvas, row) }
+            val batchedSamples = measureSamples { drawBatchedGrid(painter, canvas, runChars, runCols, runCount) }
+            println("Ghostty desktop drawing: grid=108x24; perCell=$perCellSamples; batched=$batchedSamples")
+        }
+    }
+
+    private fun drawBatchedGrid(
+        painter: GlyphPainter,
+        canvas: androidx.compose.ui.graphics.Canvas,
+        runChars: CharArray,
+        runCols: IntArray,
+        runCount: Int,
+    ) {
+        repeat(24) { y ->
+            painter.drawAsciiRun(
+                canvas = canvas,
+                chars = runChars,
+                columns = runCols,
+                count = runCount,
+                cellWidth = 8f,
+                baselineY = y * 18f + 14f,
+                color = 0xFFFFFFFF.toInt(),
+                bold = false,
+                italic = false,
+            )
         }
     }
 

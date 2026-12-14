@@ -17,6 +17,7 @@ import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Paint
+import org.jetbrains.skia.TextBlob
 import org.jetbrains.skia.TextLine
 import org.jetbrains.skia.Typeface
 import org.jetbrains.skia.shaper.ShapingOptions
@@ -46,6 +47,7 @@ internal fun skiaGlyphPainter(
 }
 
 private const val SHAPED_CACHE_SIZE = 256
+private const val MAX_CACHED_RUN_LENGTH = 256
 
 /**
  * Draws with Skia directly. Skia fonts do not fall back to other typefaces for missing glyphs, so cells whose
@@ -81,6 +83,12 @@ internal class SkiaGlyphPainter(
         synthesizeBold = boldItalic == null || boldItalic == regular,
         synthesizeItalic = boldItalic == null || boldItalic == regular,
     )
+    private val regularAsciiGlyphs = asciiGlyphs(regularFont)
+    private val boldAsciiGlyphs = asciiGlyphs(boldFont)
+    private val italicAsciiGlyphs = asciiGlyphs(italicFont)
+    private val boldItalicAsciiGlyphs = asciiGlyphs(boldItalicFont)
+    private val glyphBuffers = arrayOfNulls<ShortArray>(MAX_CACHED_RUN_LENGTH + 1)
+    private val xPosBuffers = arrayOfNulls<FloatArray>(MAX_CACHED_RUN_LENGTH + 1)
     private val fallbacks = HashMap<Int, Font?>()
     private val shapingOptions = ShapingOptions.DEFAULT.withFontMgr(FontMgr.default)
     private val shaped = LinkedHashMap<ShapedKey, TextLine>()
@@ -144,6 +152,79 @@ internal class SkiaGlyphPainter(
             }
             canvas.skiaCanvas.drawTextLine(line, x, baselineY, paint)
         }
+    }
+
+    override fun drawAsciiRun(
+        canvas: Canvas,
+        chars: CharArray,
+        columns: IntArray,
+        count: Int,
+        cellWidth: Float,
+        baselineY: Float,
+        color: Int,
+        bold: Boolean,
+        italic: Boolean,
+    ) {
+        if (count <= 0) return
+        val styled: Font
+        val table: ShortArray
+        when {
+            bold && italic -> {
+                styled = boldItalicFont
+                table = boldItalicAsciiGlyphs
+            }
+            bold -> {
+                styled = boldFont
+                table = boldAsciiGlyphs
+            }
+            italic -> {
+                styled = italicFont
+                table = italicAsciiGlyphs
+            }
+            else -> {
+                styled = regularFont
+                table = regularAsciiGlyphs
+            }
+        }
+        val glyphs = glyphBuffer(count)
+        val xpos = xPosBuffer(count)
+        var emit = 0
+        for (i in 0 until count) {
+            val glyph = table[chars[i].code]
+            if (glyph != 0.toShort()) {
+                glyphs[emit] = glyph
+                xpos[emit] = columns[i] * cellWidth
+                emit++
+            } else {
+                draw(canvas, chars, i, 1, columns[i] * cellWidth, baselineY, color, bold, italic)
+            }
+        }
+        if (emit == 0) return
+        val blobGlyphs = if (emit == count) glyphs else glyphs.copyOf(emit)
+        val blobXpos = if (emit == count) xpos else xpos.copyOf(emit)
+        paint.color = color
+        val blob = TextBlob.makeFromPosH(blobGlyphs, blobXpos, baselineY, styled) ?: return
+        try {
+            canvas.skiaCanvas.drawTextBlob(blob, 0f, 0f, paint)
+        } finally {
+            blob.close()
+        }
+    }
+
+    private fun asciiGlyphs(font: Font): ShortArray = ShortArray(128) { cp ->
+        if (cp in 0x21..0x7E) font.getUTF32Glyph(cp) else 0
+    }
+
+    private fun glyphBuffer(size: Int): ShortArray = if (size <= MAX_CACHED_RUN_LENGTH) {
+        glyphBuffers[size] ?: ShortArray(size).also { glyphBuffers[size] = it }
+    } else {
+        ShortArray(size)
+    }
+
+    private fun xPosBuffer(size: Int): FloatArray = if (size <= MAX_CACHED_RUN_LENGTH) {
+        xPosBuffers[size] ?: FloatArray(size).also { xPosBuffers[size] = it }
+    } else {
+        FloatArray(size)
     }
 
     private data class ShapedKey(val text: String, val font: Font)
