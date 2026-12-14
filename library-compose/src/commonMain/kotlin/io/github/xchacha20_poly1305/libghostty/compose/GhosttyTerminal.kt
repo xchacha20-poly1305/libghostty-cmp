@@ -105,6 +105,7 @@ public fun GhosttyTerminal(
         state.focusRequester = focusRequester
         onDispose {
             controller.attach(null)
+            controller.dispose()
             if (state.controller === controller) {
                 state.controller = null
                 state.focusRequester = null

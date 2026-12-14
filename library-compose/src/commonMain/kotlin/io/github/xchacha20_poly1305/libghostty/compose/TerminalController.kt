@@ -83,6 +83,7 @@ internal class TerminalController(
         private set
 
     internal val asciiRunScratch = AsciiRunScratch()
+    internal val rowDrawCache = RowDrawCache()
 
     /** The grid this controller laid out and reported to the session. */
     var columns = 0
@@ -151,6 +152,7 @@ internal class TerminalController(
         if (selectionActive) clearSelection()
         session?.detach(this)
         kittyImages.clear()
+        rowDrawCache.clear()
         composingText = null
         render = GhosttyRenderState()
         state.scrollbar = render.scrollbar
@@ -167,9 +169,14 @@ internal class TerminalController(
     }
 
     fun setFont(fontFamily: FontFamily, fontSizePx: Float, resolver: FontFamily.Resolver) {
+        rowDrawCache.clear()
         glyphs = GlyphPainter(fontFamily, fontSizePx, resolver)
         if (selectionActive) clearSelection()
         relayout(force = true)
+    }
+
+    fun dispose() {
+        rowDrawCache.dispose()
     }
 
     fun setSize(width: Int, height: Int) {

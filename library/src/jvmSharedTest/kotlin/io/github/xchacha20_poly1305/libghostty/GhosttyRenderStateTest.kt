@@ -335,4 +335,63 @@ class GhosttyRenderStateTest {
             concurrent.close()
         }
     }
+
+    @Test
+    fun rowVersionOnlyBumpsDirtyRowsOnPartialUpdate() {
+        write("\u001b[1;1Hrow0\r\n\u001b[2;1Hrow1\r\n\u001b[3;1Hrow2\r\n\u001b[4;1Hrow3\r\n\u001b[5;1Hrow4")
+        val state = GhosttyRenderState()
+        assertTrue(update(state))
+        // Place cursor on row 2 first so the next edit only touches row 2.
+        write("\u001b[3;1HX")
+        assertTrue(update(state))
+
+        val versionsBefore = LongArray(state.rows) { state.rowVersion(it) }
+        val hashesBefore = LongArray(state.rows) { state.rowContentHash(it) }
+
+        write("\u001b[3;1HY")
+        assertTrue(update(state))
+
+        assertTrue(state.rowVersion(2) > versionsBefore[2], "edited row version must advance")
+        assertNotEquals(hashesBefore[2], state.rowContentHash(2), "edited row content hash must change")
+        for (r in 0 until state.rows) {
+            if (r != 2) {
+                assertEquals(versionsBefore[r], state.rowVersion(r), "clean row $r version must stay unchanged")
+                assertEquals(hashesBefore[r], state.rowContentHash(r), "clean row $r hash must stay unchanged")
+            }
+        }
+    }
+
+    @Test
+    fun rowIdentityAndContentHashPreservedAcrossScroll() {
+        val scrollSession = GhosttyTerminalSession(
+            GhosttyTerminalSession.Options(columns = 20, rows = 5, maxScrollbackLines = 50),
+        )
+        try {
+            scrollSession.feedOutput(buildString {
+                repeat(15) { append("line-$it\r\n") }
+            }.encodeToByteArray())
+            val state = GhosttyRenderState()
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+
+            // Scroll up 5 rows, then scroll down by 1 row.
+            scrollSession.withTerminal { it.scroll(-5) }
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+
+            val serialsBefore = LongArray(state.rows) { state.rowIdSerial(it) }
+            val yBefore = IntArray(state.rows) { state.rowIdY(it) }
+            val hashesBefore = LongArray(state.rows) { state.rowContentHash(it) }
+
+            scrollSession.withTerminal { it.scroll(1) }
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+
+            // Viewport rows 0..3 after scrolling down by 1 correspond to previous rows 1..4.
+            for (r in 0 until state.rows - 1) {
+                assertEquals(serialsBefore[r + 1], state.rowIdSerial(r), "row $r serial after scroll")
+                assertEquals(yBefore[r + 1], state.rowIdY(r), "row $r idY after scroll")
+                assertEquals(hashesBefore[r + 1], state.rowContentHash(r), "row $r hash after scroll")
+            }
+        } finally {
+            scrollSession.close()
+        }
+    }
 }

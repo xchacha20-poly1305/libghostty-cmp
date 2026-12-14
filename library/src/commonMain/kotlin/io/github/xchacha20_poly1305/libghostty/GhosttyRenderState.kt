@@ -65,6 +65,11 @@ public class GhosttyRenderState {
     private var rowChars = emptyArray<CharArray>()
     private var rowSelectionStart = IntArray(0)
     private var rowSelectionEnd = IntArray(0)
+    private var rowIdSerial = LongArray(0)
+    private var rowIdY = IntArray(0)
+    private var rowVersion = LongArray(0)
+    private var rowContentHash = LongArray(0)
+    private var nextRowVersion = 0L
 
     public fun foreground(column: Int, row: Int): Int = foreground[row * columns + column]
 
@@ -98,6 +103,41 @@ public class GhosttyRenderState {
         val start = rowSelectionStart[row]
         return if (start < 0) null else start..rowSelectionEnd[row]
     }
+
+    /**
+     * The page generation part of a row's stable identity across updates, or 0 before the row is populated.
+     * Together with [rowIdY], identifies the same logical terminal row even when it moves to another viewport row
+     * on scroll.
+     *
+     * @since 0.6.1
+     */
+    public fun rowIdSerial(row: Int): Long = rowIdSerial[row]
+
+    /**
+     * The within-page row index part of a row's stable identity across updates.
+     * Together with [rowIdSerial], identifies the same logical terminal row even when it moves to another viewport row
+     * on scroll.
+     *
+     * @since 0.6.1
+     */
+    public fun rowIdY(row: Int): Int = rowIdY[row]
+
+    /**
+     * A monotonically increasing version for viewport [row], bumped whenever that row is rewritten by [update].
+     * Clean rows skipped by partial updates keep their version.
+     *
+     * @since 0.6.1
+     */
+    public fun rowVersion(row: Int): Long = rowVersion[row]
+
+    /**
+     * A 64-bit hash of the resolved cells, text, and selection of [row]. Matches identically when an unchanged
+     * row moves to another viewport position on scroll, and changes when its text, colors, attributes, or selection
+     * change.
+     *
+     * @since 0.6.1
+     */
+    public fun rowContentHash(row: Int): Long = rowContentHash[row]
 
     /**
      * Reads the terminal's changes. [selectionBackground] and [selectionForeground] color selected cells; without
@@ -239,6 +279,10 @@ public class GhosttyRenderState {
         rowChars = Array(newRows) { CharArray(0) }
         rowSelectionStart = IntArray(newRows) { -1 }
         rowSelectionEnd = IntArray(newRows) { -1 }
+        rowIdSerial = LongArray(newRows)
+        rowIdY = IntArray(newRows)
+        rowVersion = LongArray(newRows)
+        rowContentHash = LongArray(newRows)
     }
 
     private fun readRow(buffer: SnapshotBuffer, selectionBackground: Int?, selectionForeground: Int?) {
@@ -246,6 +290,8 @@ public class GhosttyRenderState {
         val selectionStart = buffer.int
         var selectionEnd = buffer.int
         val textUnits = buffer.int
+        val serial = buffer.long
+        val idY = buffer.int
         val cellsPosition = buffer.position()
         val textPosition = cellsPosition + columns * CELL_RECORD_BYTES
         val next = textPosition + textUnits * 2 + if (textUnits % 2 != 0) 2 else 0
@@ -261,6 +307,9 @@ public class GhosttyRenderState {
 
         buffer.position(cellsPosition)
         val base = row * columns
+        var hash = FNV_OFFSET_BASIS
+        hash = (hash xor columns.toLong()) * FNV_PRIME
+        hash = (hash xor selectionStart.toLong()) * FNV_PRIME
         for (col in 0 until columns) {
             var fg = buffer.int
             var bg = buffer.int
@@ -283,14 +332,29 @@ public class GhosttyRenderState {
                     fg = bg.also { bg = fg }
                 }
             }
+            val packedFlags = cellFlags or (underline shl UNDERLINE_SHIFT)
             foreground[base + col] = fg
             background[base + col] = bg
             textOffset[base + col] = offset
             textLength[base + col] = length
-            flags[base + col] = cellFlags or (underline shl UNDERLINE_SHIFT)
+            flags[base + col] = packedFlags
+
+            hash = (hash xor fg.toLong()) * FNV_PRIME
+            hash = (hash xor bg.toLong()) * FNV_PRIME
+            hash = (hash xor packedFlags.toLong()) * FNV_PRIME
+            hash = (hash xor length.toLong()) * FNV_PRIME
+            for (i in 0 until length) {
+                hash = (hash xor chars[offset + i].code.toLong()) * FNV_PRIME
+            }
         }
+        val clampedSelectionEnd = selectionEnd.coerceAtMost(columns - 1)
+        hash = (hash xor clampedSelectionEnd.toLong()) * FNV_PRIME
         rowSelectionStart[row] = selectionStart
-        rowSelectionEnd[row] = selectionEnd.coerceAtMost(columns - 1)
+        rowSelectionEnd[row] = clampedSelectionEnd
+        rowIdSerial[row] = serial
+        rowIdY[row] = idY
+        rowContentHash[row] = hash
+        rowVersion[row] = ++nextRowVersion
         buffer.position(next)
     }
 
@@ -318,9 +382,9 @@ public class GhosttyRenderState {
     }
 
     private companion object {
-        const val SNAPSHOT_VERSION = 3
+        const val SNAPSHOT_VERSION = 4
         const val HEADER_BYTES = 68
-        const val ROW_HEADER_BYTES = 16
+        const val ROW_HEADER_BYTES = 28
         const val CELL_RECORD_BYTES = 16
         const val TEXT_UNITS_PER_CELL = 4
         const val COLUMNS_OFFSET = 8
@@ -331,6 +395,8 @@ public class GhosttyRenderState {
         const val UNDERLINE_MASK = 0x7
         const val UNDERLINE_SHIFT = 16
         const val FLAGS_MASK = (1 shl UNDERLINE_SHIFT) - 1
+        const val FNV_OFFSET_BASIS = -3750763034362895579L // 0xcbf29ce484222325
+        const val FNV_PRIME = 1099511628211L // 0x100000001b3
     }
 }
 

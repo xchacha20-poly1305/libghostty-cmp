@@ -240,7 +240,7 @@ class GhosttyVtBridgeTest {
         var offset = 17 * 4
         repeat(row) {
             val textBytes = buffer.getInt(offset + 12) * 2
-            offset += (16 + cols * 16 + textBytes + 3) / 4 * 4
+            offset += (28 + cols * 16 + textBytes + 3) / 4 * 4
         }
         return offset
     }

@@ -16,7 +16,7 @@ comptime {
     std.debug.assert(builtin.cpu.arch.endian() == .little);
 }
 
-pub const version: i32 = 3;
+pub const version: i32 = 4;
 
 /// Returned instead of a row count when the snapshot could not be taken.
 pub const failed: i32 = -1;
@@ -47,6 +47,10 @@ pub const RowHeader = extern struct {
     selection_start: i32,
     selection_end: i32,
     text_units: i32,
+    // Two u32 fields keep the layout identical on 32-bit and 64-bit targets.
+    row_id_serial_low: u32,
+    row_id_serial_high: u32,
+    row_id_y: u32,
 };
 
 pub const Cell = extern struct {
@@ -60,7 +64,7 @@ pub const Cell = extern struct {
 
 comptime {
     std.debug.assert(@sizeOf(Header) == 68);
-    std.debug.assert(@sizeOf(RowHeader) == 16);
+    std.debug.assert(@sizeOf(RowHeader) == 28);
     std.debug.assert(@sizeOf(Cell) == 16);
 }
 
@@ -126,10 +130,12 @@ pub fn finish(session: *Session, buf: []u8) i32 {
         rows.items(.dirty),
         rows.items(.selection),
         rows.items(.cells),
+        rows.items(.serial),
+        rows.items(.pin),
         0..,
-    ) |dirty, selection, cells, y| {
+    ) |dirty, selection, cells, serial, pin, y| {
         if (state.dirty != .full and !dirty) continue;
-        writer.row(@intCast(y), selection, cells.slice(), &state.colors.palette) catch {
+        writer.row(@intCast(y), selection, cells.slice(), serial, pin.y, &state.colors.palette) catch {
             header.truncated = 1;
             break;
         };
@@ -163,6 +169,8 @@ const RowWriter = struct {
         index: i32,
         selection: ?[2]u16,
         cells: std.MultiArrayList(vt.RenderState.Cell).Slice,
+        serial: u64,
+        pin_y: u16,
         palette: *const vt.color.Palette,
     ) Error!void {
         const row_offset = self.offset;
@@ -195,6 +203,9 @@ const RowWriter = struct {
             .selection_start = if (selection) |s| s[0] else -1,
             .selection_end = if (selection) |s| s[1] else -1,
             .text_units = @intCast(text.units),
+            .row_id_serial_low = @truncate(serial),
+            .row_id_serial_high = @truncate(serial >> 32),
+            .row_id_y = pin_y,
         };
         @memcpy(self.buf[row_offset..][0..@sizeOf(RowHeader)], std.mem.asBytes(&header));
         self.offset = end;
