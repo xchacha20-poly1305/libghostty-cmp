@@ -60,6 +60,12 @@ internal interface GhosttyBackend {
     /** With [full], every row is written, not only those changed since the last snapshot. */
     fun nativeSnapshot(handle: Long, buffer: SnapshotBuffer, full: Boolean): Int
 
+    /** Captures the terminal into the render state; must be followed by [nativeFinishSnapshot]. */
+    fun nativeBeginSnapshot(handle: Long, full: Boolean): Boolean
+
+    /** Completes a prior [nativeBeginSnapshot] and writes the snapshot into [buffer]. */
+    fun nativeFinishSnapshot(handle: Long, buffer: SnapshotBuffer): Int
+
 
     fun nativeKittyPlacements(handle: Long): LongArray?
 

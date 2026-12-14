@@ -69,6 +69,13 @@ internal object GhosttyJni : GhosttyBackend {
 
     external fun nativeSnapshot(handle: Long, buffer: ByteBuffer, full: Boolean): Int
 
+    external override fun nativeBeginSnapshot(handle: Long, full: Boolean): Boolean
+
+    override fun nativeFinishSnapshot(handle: Long, buffer: SnapshotBuffer): Int =
+        nativeFinishSnapshot(handle, buffer.storage)
+
+    external fun nativeFinishSnapshot(handle: Long, buffer: ByteBuffer): Int
+
 
     external override fun nativeKittyPlacements(handle: Long): LongArray?
 
@@ -129,3 +136,6 @@ internal actual fun platformBackend(): GhosttyBackend = GhosttyJni
 
 internal fun GhosttyVt.nativeSnapshot(handle: Long, buffer: ByteBuffer, full: Boolean): Int =
     GhosttyJni.nativeSnapshot(handle, buffer, full)
+
+internal fun GhosttyVt.nativeFinishSnapshot(handle: Long, buffer: ByteBuffer): Int =
+    GhosttyJni.nativeFinishSnapshot(handle, buffer)

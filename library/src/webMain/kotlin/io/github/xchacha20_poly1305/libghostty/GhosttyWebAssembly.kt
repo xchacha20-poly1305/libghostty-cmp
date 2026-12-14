@@ -100,6 +100,8 @@ private enum class WasmOperation(val code: Int) {
     TRANSCRIPT(33),
     BACKGROUND(34),
     IS_PASTE_SAFE_WITH_MODE(35),
+    BEGIN_SNAPSHOT(36),
+    FINISH_SNAPSHOT(37),
 }
 
 private object GhosttyWasmBackend : GhosttyBackend {
@@ -244,6 +246,24 @@ private object GhosttyWasmBackend : GhosttyBackend {
             handle = handle,
             a = buffer.capacity(),
             b = if (full) 1 else 0
+        )
+        result.data()?.copyInto(buffer.bytes)
+        return result.value
+    }
+
+    override fun nativeBeginSnapshot(handle: Long, full: Boolean): Boolean {
+        return call(
+            op = WasmOperation.BEGIN_SNAPSHOT,
+            handle = handle,
+            a = if (full) 1 else 0,
+        ).value != 0
+    }
+
+    override fun nativeFinishSnapshot(handle: Long, buffer: SnapshotBuffer): Int {
+        val result = call(
+            op = WasmOperation.FINISH_SNAPSHOT,
+            handle = handle,
+            a = buffer.capacity(),
         )
         result.data()?.copyInto(buffer.bytes)
         return result.value

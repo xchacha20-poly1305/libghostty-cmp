@@ -249,28 +249,27 @@ internal class TerminalController(
 
     private fun updateFrame(): FrameResult {
         val session = session ?: return FrameResult.UNCHANGED
-        return session.withTerminal { terminal ->
-            if (deferForSyncOutput(terminal)) {
-                return@withTerminal FrameResult.DEFERRED
-            }
-            val changed = render.update(terminal, session.selectionBackground, session.selectionForeground)
-            state.scrollbar = render.scrollbar
-            if (changed && render.scrollbar.isAtBottom) {
-                lastContentRow = findLastContentRow()
-            }
-            settleOverscroll(render.scrollbar)
-            if (!changed) {
-                return@withTerminal FrameResult.UNCHANGED
-            }
-            kittyImages.update(terminal, render)
-            if (selectionActive && (0 until render.rows).none { render.selection(it) != null }) {
-                selectionActive = false
-            }
-            syncBlink()
-            scheduleAccessibilityText()
-            frame++
-            FrameResult.UPDATED
-        } ?: FrameResult.UNCHANGED
+        val deferred = session.withTerminal { deferForSyncOutput(it) } ?: return FrameResult.UNCHANGED
+        if (deferred) {
+            return FrameResult.DEFERRED
+        }
+        val changed = render.update(session, session.selectionBackground, session.selectionForeground)
+        state.scrollbar = render.scrollbar
+        if (changed && render.scrollbar.isAtBottom) {
+            lastContentRow = findLastContentRow()
+        }
+        settleOverscroll(render.scrollbar)
+        if (!changed) {
+            return FrameResult.UNCHANGED
+        }
+        kittyImages.update(session, render)
+        if (selectionActive && (0 until render.rows).none { render.selection(it) != null }) {
+            selectionActive = false
+        }
+        syncBlink()
+        scheduleAccessibilityText()
+        frame++
+        return FrameResult.UPDATED
     }
 
     /**
@@ -944,10 +943,10 @@ private class KittyImageCache {
         return image
     }
 
-    fun update(terminal: GhosttyTerminal, render: GhosttyRenderState) {
+    fun update(session: GhosttyTerminalSession, render: GhosttyRenderState) {
         for (placement in render.kittyPlacements) {
             if (placement.imageGeneration in images) continue
-            val image = terminal.kittyImage(placement.imageId) ?: continue
+            val image = session.withTerminal { it.kittyImage(placement.imageId) } ?: continue
             images[placement.imageGeneration] = imageBitmapOf(image.width, image.height, image.pixels)
             pixels += image.width.toLong() * image.height
         }

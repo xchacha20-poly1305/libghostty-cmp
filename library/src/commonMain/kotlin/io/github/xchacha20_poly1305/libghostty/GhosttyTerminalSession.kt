@@ -173,6 +173,13 @@ public class GhosttyTerminalSession(
         }
     }
 
+    internal class RenderCapture(val handle: Long, val scrollbar: GhosttyScrollbar)
+
+    internal fun beginRenderUpdate(full: Boolean): RenderCapture? = withHandle { h ->
+        if (!GhosttyVt.nativeBeginSnapshot(h, full)) return@withHandle null
+        RenderCapture(h, terminal.scrollbar)
+    }
+
     private fun <T> withHandle(block: (Long) -> T): T? = terminalAccess.withLock {
         if (handle == 0L) {
             null

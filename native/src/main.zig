@@ -422,6 +422,21 @@ const natives = struct {
         return snapshot.write(s, base[0..@intCast(cap)]);
     }
 
+    /// Captures the terminal into the render state; must be followed by `nativeFinishSnapshot`.
+    pub fn nativeBeginSnapshot(_: *jni.Env, _: jni.Object, handle: i64, full: jni.Boolean) jni.Boolean {
+        const s = session(handle);
+        if (full != 0) s.markDirty();
+        return boolean(snapshot.begin(s));
+    }
+
+    /// Completes a prior `nativeBeginSnapshot` and writes the snapshot into `buffer`.
+    pub fn nativeFinishSnapshot(env: *jni.Env, _: jni.Object, handle: i64, buffer: jni.ByteBuffer) jni.Int {
+        const base = env.call("GetDirectBufferAddress", .{buffer}) orelse return snapshot.failed;
+        const cap = env.call("GetDirectBufferCapacity", .{buffer});
+        if (cap < 0) return snapshot.failed;
+        return snapshot.finish(session(handle), base[0..@intCast(cap)]);
+    }
+
     pub fn nativeKittyPlacements(env: *jni.Env, _: jni.Object, handle: i64) jni.LongArray {
         const list = kitty.placements(session(handle), alloc) catch return null;
         defer alloc.free(list);

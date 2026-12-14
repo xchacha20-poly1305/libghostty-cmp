@@ -254,4 +254,85 @@ class GhosttyRenderStateTest {
         assertEquals(0xFF212121.toInt(), state.defaultBackground)
         assertEquals(0xFFD0D0D0.toInt(), state.defaultForeground)
     }
+
+    @Test
+    fun sessionUpdateGrowsBufferOutsideLockAndCleansState() {
+        val big = GhosttyTerminalSession(GhosttyTerminalSession.Options(columns = 300, rows = 100))
+        try {
+            big.feedOutput("\u001b[1;32m".encodeToByteArray() + "x".repeat(30_000).encodeToByteArray())
+            val state = GhosttyRenderState()
+            assertTrue(state.update(big))
+            assertEquals(300, state.columns)
+            assertEquals(100, state.rows)
+            assertEquals("x".repeat(300), String(state.rowText(50), 0, 300))
+            assertEquals(GhosttyCellFlags.BOLD, state.flags(0, 0) and GhosttyCellFlags.BOLD)
+            assertFalse(state.update(big), "state is clean after retry")
+        } finally {
+            big.close()
+        }
+    }
+
+    @Test
+    fun sessionUpdateHandlesKittyReplacementAndResize() {
+        prepareImages()
+        image(1)
+        val state = GhosttyRenderState()
+        assertTrue(state.update(session))
+        val first = state.kittyPlacements.single()
+        assertEquals(10, first.width)
+        assertEquals(20, first.height)
+
+        // Replace image pixels (generation changes).
+        kitty("a=T,f=24,s=1,v=1,i=1,p=1,c=1,r=1,C=1,q=2", "AAAA")
+        assertTrue(state.update(session))
+        val replaced = state.kittyPlacements.single()
+        assertNotEquals(first.imageGeneration, replaced.imageGeneration)
+
+        // Resize updates grid and placement dimensions.
+        session.resize(30, 8, 12, 24)
+        assertTrue(state.update(session))
+        assertEquals(30, state.columns)
+        assertEquals(8, state.rows)
+        val resized = state.kittyPlacements.single()
+        assertEquals(12, resized.width)
+        assertEquals(24, resized.height)
+    }
+
+    @Test
+    fun sessionUpdateReturnsFalseAfterClose() {
+        val temp = GhosttyTerminalSession(GhosttyTerminalSession.Options(columns = 20, rows = 5))
+        val state = GhosttyRenderState()
+        temp.feedOutput("hello".encodeToByteArray())
+        assertTrue(state.update(temp))
+        temp.close()
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (temp.withTerminal { true } != null && System.nanoTime() < deadline) {
+            Thread.sleep(5)
+        }
+        assertNull(temp.withTerminal { true }, "session did not close in time")
+        assertFalse(state.update(temp))
+    }
+
+    @Test
+    fun sessionUpdateHandlesConcurrentFeedOutput() {
+        val concurrent = GhosttyTerminalSession(GhosttyTerminalSession.Options(columns = 80, rows = 24))
+        val state = GhosttyRenderState()
+        val line = ("0123456789abcdef".repeat(5) + "\r\n").encodeToByteArray()
+        val writer = Thread {
+            repeat(200) { concurrent.feedOutput(line) }
+            concurrent.feedOutput("\u001b[2J\u001b[HDONE".encodeToByteArray())
+        }
+        try {
+            writer.start()
+            while (writer.isAlive) {
+                state.update(concurrent)
+            }
+            writer.join(5_000)
+            assertFalse(writer.isAlive)
+            state.update(concurrent)
+            assertEquals("DONE", state.text(0))
+        } finally {
+            concurrent.close()
+        }
+    }
 }

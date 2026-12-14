@@ -257,6 +257,25 @@ class GhosttyVtBridgeTest {
     }
 
     @Test
+    fun twoPhaseSnapshotRetriesTruncationWithoutRepeatingBegin() {
+        write("\u001b[1;31mstyled\u001b[0m text")
+        assertTrue(GhosttyVt.nativeBeginSnapshot(handle, false))
+        val small = ByteBuffer.allocateDirect(4096).order(ByteOrder.LITTLE_ENDIAN)
+        val partialRows = GhosttyVt.nativeFinishSnapshot(handle, small)
+        assertTrue(partialRows in 1 until 24, "wrote $partialRows rows")
+        assertEquals(1, small.getInt(13 * 4), "truncated flag")
+
+        // Retrying finish with a larger buffer succeeds without calling begin again.
+        val large = ByteBuffer.allocateDirect(512 * 1024).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(24, GhosttyVt.nativeFinishSnapshot(handle, large))
+        assertEquals(0, large.getInt(13 * 4), "not truncated")
+
+        // State is now clean.
+        assertTrue(GhosttyVt.nativeBeginSnapshot(handle, false))
+        assertEquals(0, GhosttyVt.nativeFinishSnapshot(handle, large))
+    }
+
+    @Test
     fun encodeKey() {
         fun key(key: GhosttyKey, mods: Int = 0, text: String? = null) = GhosttyVt.nativeEncodeKey(
             handle, key.value, GhosttyVt.KEY_ACTION_PRESS, mods, 0, false, text?.toByteArray(),

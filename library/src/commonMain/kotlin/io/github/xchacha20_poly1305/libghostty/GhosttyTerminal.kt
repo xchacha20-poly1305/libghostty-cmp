@@ -115,8 +115,6 @@ public class GhosttyTerminal internal constructor() {
 
     internal fun snapshot(buffer: SnapshotBuffer, full: Boolean): Int = GhosttyVt.nativeSnapshot(handle, buffer, full)
 
-    internal fun kittyPlacements(): LongArray? = GhosttyVt.nativeKittyPlacements(handle)
-
     public companion object {
         /**
          * Whether [text] passes Ghostty's conservative paste check: it contains neither a line break

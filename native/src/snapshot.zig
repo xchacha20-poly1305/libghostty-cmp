@@ -85,13 +85,21 @@ const max_cell_text_units = 32;
 /// from the placement list instead.
 const kitty_placeholder: u21 = 0x10EEEE;
 
-/// Writes the snapshot into `buf` and returns the number of rows written,
-/// or `failed`. Deferring frames during synchronized output is up to the
-/// caller.
-pub fn write(session: *Session, buf: []u8) i32 {
-    if (buf.len < @sizeOf(Header)) return failed;
+/// Captures the terminal into `session.render`. Must be called with exclusive
+/// access to `session.terminal` and followed by `finish` before reading the
+/// render state.
+pub fn begin(session: *Session) bool {
+    session.render.beginUpdate(session.alloc, &session.terminal) catch return false;
+    return true;
+}
+
+/// Completes a prior `begin` call and serializes `session.render` into `buf`.
+/// Touches only `session.render` and does not require terminal access.
+/// Retrying after a truncated write is safe without calling `begin` again.
+pub fn finish(session: *Session, buf: []u8) i32 {
     const state = &session.render;
-    state.update(session.alloc, &session.terminal) catch return failed;
+    state.endUpdate();
+    if (buf.len < @sizeOf(Header)) return failed;
 
     var header: Header = .{
         .dirty = @backingInt(state.dirty),
@@ -132,6 +140,15 @@ pub fn write(session: *Session, buf: []u8) i32 {
     // buffer redraws every row it missed.
     if (header.truncated == 0) state.clean();
     return header.row_count;
+}
+
+/// Writes the snapshot into `buf` and returns the number of rows written,
+/// or `failed`. Deferring frames during synchronized output is up to the
+/// caller.
+pub fn write(session: *Session, buf: []u8) i32 {
+    if (buf.len < @sizeOf(Header)) return failed;
+    if (!begin(session)) return failed;
+    return finish(session, buf);
 }
 
 const RowWriter = struct {

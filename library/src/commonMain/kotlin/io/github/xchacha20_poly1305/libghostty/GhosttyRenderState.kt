@@ -121,12 +121,46 @@ public class GhosttyRenderState {
             // The rows that did not fit stay dirty in the terminal; read them into a larger buffer.
             buffer = allocate(maxOf(buffer.capacity() * 2, requiredCapacity()))
         }
-        val newScrollbar = terminal.scrollbar
+        return applyScrollbarAndImages(terminal.handle, terminal.scrollbar, changed)
+    }
+
+    /**
+     * Reads changes from [session], holding its terminal lock only while capturing the terminal state.
+     * Must be called on the main thread.
+     *
+     * [selectionBackground] and [selectionForeground] color selected cells; without them selection inverts the cell
+     * colors. Returns false when nothing changed or the session is closed.
+     *
+     * @since 0.6.1
+     */
+    public fun update(
+        session: GhosttyTerminalSession,
+        selectionBackground: Int? = session.selectionBackground,
+        selectionForeground: Int? = session.selectionForeground,
+    ): Boolean {
+        val capture = session.beginRenderUpdate(full = needsFullSnapshot) ?: return false
+        var changed = false
+        while (true) {
+            if (buffer.capacity() < HEADER_BYTES) {
+                buffer = allocate(HEADER_BYTES)
+            }
+            val rowCount = GhosttyVt.nativeFinishSnapshot(capture.handle, buffer)
+            if (rowCount < 0) return false
+            needsFullSnapshot = false
+            changed = applyRows(rowCount, selectionBackground, selectionForeground) || changed
+            if (buffer.getInt(TRUNCATED_OFFSET) == 0) break
+            // The rows that did not fit stay dirty in the render state; read them into a larger buffer.
+            buffer = allocate(maxOf(buffer.capacity() * 2, requiredCapacity()))
+        }
+        return applyScrollbarAndImages(capture.handle, capture.scrollbar, changed)
+    }
+
+    private fun applyScrollbarAndImages(handle: Long, newScrollbar: GhosttyScrollbar, changed: Boolean): Boolean {
         val scrolled = newScrollbar != scrollbar
         scrollbar = newScrollbar
         val generation = buffer.getLong(IMAGES_GENERATION_OFFSET)
         val imagesChanged = if (generation != kittyPlacementsGeneration) {
-            val placements = readKittyPlacements(terminal)
+            val placements = readKittyPlacements(handle)
             val placementsChanged = placements != kittyPlacements
             kittyPlacements = placements
             kittyPlacementsGeneration = generation
@@ -260,8 +294,8 @@ public class GhosttyRenderState {
         buffer.position(next)
     }
 
-    private fun readKittyPlacements(terminal: GhosttyTerminal): List<GhosttyKittyPlacement> {
-        val data = terminal.kittyPlacements() ?: return emptyList()
+    private fun readKittyPlacements(handle: Long): List<GhosttyKittyPlacement> {
+        val data = GhosttyVt.nativeKittyPlacements(handle) ?: return emptyList()
         return (0 until data.size / GhosttyVt.KITTY_PLACEMENT_LONGS).map { index ->
             val i = index * GhosttyVt.KITTY_PLACEMENT_LONGS
             GhosttyKittyPlacement(
