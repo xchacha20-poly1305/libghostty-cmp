@@ -1,3 +1,4 @@
+import {writeFile} from 'node:fs/promises';
 import {test, expect, terminalEditor} from './fixtures.js';
 import {demoUrl} from './urls.js';
 
@@ -576,3 +577,39 @@ test('mouse wheel scrolls by a few rows instead of jumping to top or bottom', as
   await page.mouse.wheel(0, 100);
   await expect(screen(page)).toHaveAttribute('aria-label', /\nLINE_120\n/);
 });
+
+if (process.env.GHOSTTY_PERF === '1') {
+  test('report frame intervals while scrolling dense terminal output', async ({page}, testInfo) => {
+    test.setTimeout(120000);
+    await command(page, 'seq 1 3000 | sed "s/^/build 0123456789 abcdefghijklmnopqrstuvwxyz LINE_/"');
+    await expect(screen(page)).toHaveAttribute('aria-label', /LINE_3000\n/);
+    const box = await screen(page).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const rounds = [];
+    for (let round = 0; round < 6; round++) {
+      await page.evaluate(() => {
+        const times = [];
+        const tick = t => {
+          times.push(t);
+          id = requestAnimationFrame(tick);
+        };
+        let id = requestAnimationFrame(tick);
+        window.finishScrollSample = () => {
+          cancelAnimationFrame(id);
+          return times.slice(1).map((t, i) => t - times[i]);
+        };
+      });
+      for (let i = 0; i < 32; i++) await page.mouse.wheel(0, -100);
+      const intervals = await page.evaluate(() => window.finishScrollSample());
+      await expect(screen(page)).not.toHaveAttribute('aria-label', /LINE_3000\n/);
+      if (round > 0) {
+        expect(intervals.length).toBeGreaterThan(0);
+        rounds.push(intervals);
+      }
+      for (let i = 0; i < 35; i++) await page.mouse.wheel(0, 100);
+      await expect(screen(page)).toHaveAttribute('aria-label', /LINE_3000\n/);
+    }
+    await writeFile(testInfo.outputPath('scroll-intervals-ms.json'), JSON.stringify(rounds));
+    await page.screenshot({path: testInfo.outputPath('scroll-end.png')});
+  });
+}
