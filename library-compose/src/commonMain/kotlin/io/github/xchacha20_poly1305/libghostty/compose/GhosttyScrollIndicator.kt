@@ -45,7 +45,8 @@ public fun GhosttyScrollIndicator(
         val scrollbar = state.scrollbar
         if (scrollbar.total <= scrollbar.length || alpha.value <= 0f) return@Canvas
         val barWidth = thickness.toPx()
-        val top = size.height * scrollbar.offset / scrollbar.total
+        val top = (size.height * (scrollbar.offset + state.scrollOffsetFraction) / scrollbar.total)
+            .coerceIn(0f, size.height)
         val thumbHeight = max(MIN_THUMB_HEIGHT.toPx(), size.height * scrollbar.length / scrollbar.total)
         drawRoundRect(
             color.copy(alpha = color.alpha * alpha.value),

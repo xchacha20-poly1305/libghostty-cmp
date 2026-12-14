@@ -3,6 +3,7 @@ package io.github.xchacha20_poly1305.libghostty.compose
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,6 +82,9 @@ public class GhosttyTerminalState {
     /** Where the viewport is in the scrollback, as of the last frame; empty while no session is shown. */
     public var scrollbar: GhosttyScrollbar by mutableStateOf(GhosttyScrollbar(0, 0, 0))
         internal set
+
+    /** Fractional row offset within the current scrollback row in `[0, 1)`, for smooth indicator positioning. */
+    internal var scrollOffsetFraction: Float by mutableFloatStateOf(0f)
 
     /**
      * Emits each time the user scrolls the scrollback (touch, wheel, Shift+Page Up/Down, or dragging a selection past

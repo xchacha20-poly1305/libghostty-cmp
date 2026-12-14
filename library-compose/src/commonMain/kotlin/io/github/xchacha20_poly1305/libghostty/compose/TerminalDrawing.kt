@@ -48,10 +48,17 @@ private inline fun DrawScope.drawGrid(
     if (render.columns == 0 || render.rows == 0) return
     val cellWidth = glyphs.cellWidth
     val cellHeight = glyphs.cellHeight.toFloat()
-    val origin = controller.gridOrigin
-    translate(origin.x, origin.y) {
+    val clipOrigin = controller.viewportClipOrigin
+    val scrollOffsetPx = controller.scrollOffsetPx
+    translate(clipOrigin.x, clipOrigin.y) {
         clipRect(right = render.columns * cellWidth, bottom = render.rows * cellHeight) {
-            draw(render, glyphs, cellWidth, cellHeight)
+            if (scrollOffsetPx != 0f) {
+                translate(0f, -scrollOffsetPx) {
+                    draw(render, glyphs, cellWidth, cellHeight)
+                }
+            } else {
+                draw(render, glyphs, cellWidth, cellHeight)
+            }
         }
     }
 }
@@ -115,7 +122,7 @@ internal fun DrawScope.drawBackgrounds(render: GhosttyRenderState, cellWidth: Fl
         isAntiAlias = false
     }
     drawIntoCanvas { canvas ->
-        for (row in 0 until render.rows) {
+        for (row in -render.overscanAbove until render.rows + render.overscanBelow) {
             val top = row * cellHeight
             val bottom = (row + 1) * cellHeight
             var column = 0
@@ -157,16 +164,20 @@ internal fun DrawScope.drawText(
     val cols = render.columns
     val rows = render.rows
     if (cols == 0 || rows == 0) return
+    val overscanAbove = render.overscanAbove
+    val overscanBelow = render.overscanBelow
+    val totalRows = overscanAbove + rows + overscanBelow
     scratch.ensureCapacity(cols)
     val thickness = underlineThickness()
     val baseline = glyphs.baseline
     val rowWidth = cols * cellWidth
-    rowCache?.prepare(glyphs, cols, rows, cellWidth, cellHeight, thickness)
+    rowCache?.prepare(glyphs, cols, totalRows, cellWidth, cellHeight, thickness)
     drawIntoCanvas { canvas ->
-        for (row in 0 until rows) {
+        for (row in -overscanAbove until rows + overscanBelow) {
             val top = row * cellHeight
             val rowStartCell = row * cols
-            val rowHasLink = linkCells != null &&
+            val rowHasLink = row in 0 until rows &&
+                linkCells != null &&
                 !linkCells.isEmpty() &&
                 linkCells.first < rowStartCell + cols &&
                 linkCells.last >= rowStartCell
@@ -322,7 +333,7 @@ private fun drawRowTextAndDecorations(
             }
             val underline = linkUnderline(
                 render.underline(col, row),
-                linkCells?.contains(rowStartCell + col) == true,
+                rowHasLink && linkCells?.contains(rowStartCell + col) == true,
             )
             val hasUnderline = flags and GhosttyCellFlags.UNDERLINE != 0 || underline != 0
             val hasStrike = flags and GhosttyCellFlags.STRIKETHROUGH != 0

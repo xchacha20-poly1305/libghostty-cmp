@@ -64,12 +64,28 @@ internal object GhosttyJni : GhosttyBackend {
     external override fun nativeViewportState(handle: Long): Int
 
     /** With [full], every row is written, not only those changed since the last snapshot. */
-    override fun nativeSnapshot(handle: Long, buffer: SnapshotBuffer, full: Boolean): Int =
-        nativeSnapshot(handle, buffer.storage, full)
+    override fun nativeSnapshot(
+        handle: Long,
+        buffer: SnapshotBuffer,
+        full: Boolean,
+        overscanAbove: Int,
+        overscanBelow: Int,
+    ): Int = nativeSnapshot(handle, buffer.storage, full, overscanAbove, overscanBelow)
 
-    external fun nativeSnapshot(handle: Long, buffer: ByteBuffer, full: Boolean): Int
+    external fun nativeSnapshot(
+        handle: Long,
+        buffer: ByteBuffer,
+        full: Boolean,
+        overscanAbove: Int,
+        overscanBelow: Int,
+    ): Int
 
-    external override fun nativeBeginSnapshot(handle: Long, full: Boolean): Boolean
+    external override fun nativeBeginSnapshot(
+        handle: Long,
+        full: Boolean,
+        overscanAbove: Int,
+        overscanBelow: Int,
+    ): Boolean
 
     override fun nativeFinishSnapshot(handle: Long, buffer: SnapshotBuffer): Int =
         nativeFinishSnapshot(handle, buffer.storage)
@@ -134,8 +150,13 @@ internal object GhosttyJni : GhosttyBackend {
 
 internal actual fun platformBackend(): GhosttyBackend = GhosttyJni
 
-internal fun GhosttyVt.nativeSnapshot(handle: Long, buffer: ByteBuffer, full: Boolean): Int =
-    GhosttyJni.nativeSnapshot(handle, buffer, full)
+internal fun GhosttyVt.nativeSnapshot(
+    handle: Long,
+    buffer: ByteBuffer,
+    full: Boolean,
+    overscanAbove: Int = 0,
+    overscanBelow: Int = 0,
+): Int = GhosttyJni.nativeSnapshot(handle, buffer, full, overscanAbove, overscanBelow)
 
 internal fun GhosttyVt.nativeFinishSnapshot(handle: Long, buffer: ByteBuffer): Int =
     GhosttyJni.nativeFinishSnapshot(handle, buffer)

@@ -12,7 +12,7 @@ pub const std_options: std.Options = .{ .logFn = discardLog };
 fn discardLog(comptime _: std.log.Level, comptime _: @EnumLiteral(), comptime _: []const u8, _: anytype) void {}
 
 export fn ghostty_abi_version() u32 {
-    return 3;
+    return 4;
 }
 export fn ghostty_alloc(len: usize) usize {
     return @intFromPtr((alloc.alloc(u8, len) catch return 0).ptr);
@@ -190,11 +190,15 @@ export fn ghostty_call(op: i32, handle: usize, a: i32, b: i32, c: i32, d: i32, e
         .snapshot => {
             result.resize(alloc, @intCast(@max(a, 0))) catch return -1;
             if (b != 0) s.markDirty();
-            return snapshot.write(s, result.items);
+            const above: u16 = std.math.cast(u16, @max(c, 0)) orelse std.math.maxInt(u16);
+            const below: u16 = std.math.cast(u16, @max(d, 0)) orelse std.math.maxInt(u16);
+            return snapshot.write(s, result.items, above, below);
         },
         .begin_snapshot => {
             if (a != 0) s.markDirty();
-            return @intFromBool(snapshot.begin(s));
+            const above: u16 = std.math.cast(u16, @max(b, 0)) orelse std.math.maxInt(u16);
+            const below: u16 = std.math.cast(u16, @max(c, 0)) orelse std.math.maxInt(u16);
+            return @intFromBool(snapshot.begin(s, above, below));
         },
         .finish_snapshot => {
             result.resize(alloc, @intCast(@max(a, 0))) catch return -1;

@@ -51,14 +51,14 @@ class GhosttyVtSmokeTest {
             assertTrue(rowCount > 0, "snapshot returned $rowCount")
 
             buffer.position(0)
-            assertEquals(4, buffer.int, "snapshot version")
+            assertEquals(5, buffer.int, "snapshot version")
             buffer.int
             val cols = buffer.int
             assertEquals(80, cols)
             buffer.int
             buffer.int
             val defaultForeground = buffer.int
-            buffer.position(17 * 4)
+            buffer.position(19 * 4)
 
             val rows = HashMap<Int, Row>()
             repeat(rowCount) {

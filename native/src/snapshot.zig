@@ -16,7 +16,7 @@ comptime {
     std.debug.assert(builtin.cpu.arch.endian() == .little);
 }
 
-pub const version: i32 = 4;
+pub const version: i32 = 5;
 
 /// Returned instead of a row count when the snapshot could not be taken.
 pub const failed: i32 = -1;
@@ -40,6 +40,8 @@ pub const Header = extern struct {
     // Two u32 fields keep the layout identical on 32-bit and 64-bit targets.
     images_generation_low: u32,
     images_generation_high: u32,
+    overscan_above: i32 = 0,
+    overscan_below: i32 = 0,
 };
 
 pub const RowHeader = extern struct {
@@ -63,7 +65,7 @@ pub const Cell = extern struct {
 };
 
 comptime {
-    std.debug.assert(@sizeOf(Header) == 68);
+    std.debug.assert(@sizeOf(Header) == 76);
     std.debug.assert(@sizeOf(RowHeader) == 28);
     std.debug.assert(@sizeOf(Cell) == 16);
 }
@@ -92,7 +94,11 @@ const kitty_placeholder: u21 = 0x10EEEE;
 /// Captures the terminal into `session.render`. Must be called with exclusive
 /// access to `session.terminal` and followed by `finish` before reading the
 /// render state.
-pub fn begin(session: *Session) bool {
+pub fn begin(session: *Session, overscan_above: u16, overscan_below: u16) bool {
+    session.render.overscan_request = .{
+        .above = overscan_above,
+        .below = overscan_below,
+    };
     session.render.beginUpdate(session.alloc, &session.terminal) catch return false;
     return true;
 }
@@ -120,22 +126,30 @@ pub fn finish(session: *Session, buf: []u8) i32 {
         .password_input = @intFromBool(state.cursor.password_input),
         .images_generation_low = @truncate(state.imagePlacementsGeneration()),
         .images_generation_high = @truncate(state.imagePlacementsGeneration() >> 32),
+        .overscan_above = state.overscan.above,
+        .overscan_below = state.overscan.below,
     };
     defer @memcpy(buf[0..@sizeOf(Header)], std.mem.asBytes(&header));
     if (state.dirty == .false) return 0;
 
     var writer: RowWriter = .{ .buf = buf, .offset = @sizeOf(Header), .cols = state.cols };
     const rows = state.row_data.slice();
-    for (
-        rows.items(.dirty),
-        rows.items(.selection),
-        rows.items(.cells),
-        rows.items(.serial),
-        rows.items(.pin),
-        0..,
-    ) |dirty, selection, cells, serial, pin, y| {
-        if (state.dirty != .full and !dirty) continue;
-        writer.row(@intCast(y), selection, cells.slice(), serial, pin.y, &state.colors.palette) catch {
+    const dirties = rows.items(.dirty);
+    const selections = rows.items(.selection);
+    const cell_lists = rows.items(.cells);
+    const serials = rows.items(.serial);
+    const pins = rows.items(.pin);
+    const range = state.rowDataRange();
+    for (range.start..range.end) |i| {
+        if (state.dirty != .full and !dirties[i]) continue;
+        writer.row(
+            @intCast(state.viewportY(i)),
+            selections[i],
+            cell_lists[i].slice(),
+            serials[i],
+            pins[i].y,
+            &state.colors.palette,
+        ) catch {
             header.truncated = 1;
             break;
         };
@@ -151,9 +165,9 @@ pub fn finish(session: *Session, buf: []u8) i32 {
 /// Writes the snapshot into `buf` and returns the number of rows written,
 /// or `failed`. Deferring frames during synchronized output is up to the
 /// caller.
-pub fn write(session: *Session, buf: []u8) i32 {
+pub fn write(session: *Session, buf: []u8, overscan_above: u16, overscan_below: u16) i32 {
     if (buf.len < @sizeOf(Header)) return failed;
-    if (!begin(session)) return failed;
+    if (!begin(session, overscan_above, overscan_below)) return failed;
     return finish(session, buf);
 }
 

@@ -113,7 +113,12 @@ public class GhosttyTerminal internal constructor() {
         return GhosttyImage(width, height, pixels.copyOfRange(2, 2 + width * height))
     }
 
-    internal fun snapshot(buffer: SnapshotBuffer, full: Boolean): Int = GhosttyVt.nativeSnapshot(handle, buffer, full)
+    internal fun snapshot(
+        buffer: SnapshotBuffer,
+        full: Boolean,
+        overscanAbove: Int = 0,
+        overscanBelow: Int = 0,
+    ): Int = GhosttyVt.nativeSnapshot(handle, buffer, full, overscanAbove, overscanBelow)
 
     public companion object {
         /**

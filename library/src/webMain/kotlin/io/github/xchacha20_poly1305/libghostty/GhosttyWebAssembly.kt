@@ -240,22 +240,37 @@ private object GhosttyWasmBackend : GhosttyBackend {
         return call(WasmOperation.VIEWPORT_STATE, handle).value
     }
 
-    override fun nativeSnapshot(handle: Long, buffer: SnapshotBuffer, full: Boolean): Int {
+    override fun nativeSnapshot(
+        handle: Long,
+        buffer: SnapshotBuffer,
+        full: Boolean,
+        overscanAbove: Int,
+        overscanBelow: Int,
+    ): Int {
         val result = call(
             op = WasmOperation.SNAPSHOT,
             handle = handle,
             a = buffer.capacity(),
-            b = if (full) 1 else 0
+            b = if (full) 1 else 0,
+            c = overscanAbove,
+            d = overscanBelow,
         )
         result.data()?.copyInto(buffer.bytes)
         return result.value
     }
 
-    override fun nativeBeginSnapshot(handle: Long, full: Boolean): Boolean {
+    override fun nativeBeginSnapshot(
+        handle: Long,
+        full: Boolean,
+        overscanAbove: Int,
+        overscanBelow: Int,
+    ): Boolean {
         return call(
             op = WasmOperation.BEGIN_SNAPSHOT,
             handle = handle,
             a = if (full) 1 else 0,
+            b = overscanAbove,
+            c = overscanBelow,
         ).value != 0
     }
 

@@ -67,6 +67,7 @@ internal fun Modifier.terminalPointerInput(
                 if (event.type != PointerEventType.Press) continue
                 val down = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
                 fling?.cancel()
+                controller.cancelScrollSnap()
                 if (down.type == PointerType.Mouse) {
                     val previous = lastClick
                     val doubleClick = previous != null &&
@@ -79,7 +80,12 @@ internal fun Modifier.terminalPointerInput(
                     if (velocity != 0f) {
                         fling = this@coroutineScope.launch {
                             fling(controller, velocity, down.position, decay)
+                            if (!controller.scrollsProgram && controller.scrollOffsetPx != 0f) {
+                                controller.scheduleScrollSnap()
+                            }
                         }
+                    } else if (!controller.scrollsProgram && controller.scrollOffsetPx != 0f) {
+                        controller.scheduleScrollSnap()
                     }
                 }
             }
@@ -96,14 +102,22 @@ internal fun Modifier.terminalPointerInput(
             if (delta == 0f) continue
             val cellHeight = controller.glyphs?.cellHeight?.toFloat() ?: 0f
             val step = wheelScrollRows(event, delta, controller.density, cellHeight, controller.render.rows)
-            if ((pendingRows > 0f && step < 0f) || (pendingRows < 0f && step > 0f)) {
+            if (controller.scrollsProgram || cellHeight <= 0f) {
+                if ((pendingRows > 0f && step < 0f) || (pendingRows < 0f && step > 0f)) {
+                    pendingRows = 0f
+                }
+                pendingRows += step
+                val rows = pendingRows.toInt()
+                if (rows != 0) {
+                    pendingRows -= rows
+                    controller.scrollContent(rows, controller.cellAt(change.position))
+                }
+            } else {
                 pendingRows = 0f
-            }
-            pendingRows += step
-            val rows = pendingRows.toInt()
-            if (rows != 0) {
-                pendingRows -= rows
-                controller.scrollContent(rows, controller.cellAt(change.position))
+                controller.scrollPixels(step * cellHeight, controller.cellAt(change.position))
+                if (controller.scrollOffsetPx != 0f) {
+                    controller.scheduleScrollSnap(WHEEL_SNAP_DELAY_MS)
+                }
             }
             change.consume()
         }
@@ -305,12 +319,18 @@ private suspend fun AwaitPointerEventScope.scroll(
     var change = slopCrossing
     while (true) {
         change.consume()
-        accumulated += lastY - change.position.y
+        val deltaPx = lastY - change.position.y
         lastY = change.position.y
-        val rows = (accumulated / cellHeight).toInt()
-        if (rows != 0) {
-            accumulated -= rows * cellHeight
-            controller.scrollContent(rows, anchor)
+        if (controller.scrollsProgram) {
+            accumulated += deltaPx
+            val rows = (accumulated / cellHeight).toInt()
+            if (rows != 0) {
+                accumulated -= rows * cellHeight
+                controller.scrollContent(rows, anchor)
+            }
+        } else {
+            accumulated = 0f
+            controller.scrollPixels(deltaPx, anchor)
         }
 
         val event = awaitPointerEvent()
@@ -342,12 +362,17 @@ private suspend fun fling(
     var accumulated = 0f
     AnimationState(0f, if (program) velocity * PROGRAM_FLING_SCALE else velocity).animateDecay(decay) {
         val clamped = value.coerceIn(-limit, limit)
-        accumulated += clamped - last
+        val deltaPx = clamped - last
         last = clamped
-        val rows = (accumulated / cellHeight).toInt()
-        if (rows != 0) {
-            accumulated -= rows * cellHeight
-            controller.scrollContent(rows, anchor)
+        if (program || controller.scrollsProgram) {
+            accumulated += deltaPx
+            val rows = (accumulated / cellHeight).toInt()
+            if (rows != 0) {
+                accumulated -= rows * cellHeight
+                controller.scrollContent(rows, anchor)
+            }
+        } else {
+            controller.scrollPixels(deltaPx, anchor)
         }
         if (clamped != value) cancelAnimation()
     }
@@ -448,3 +473,4 @@ private suspend fun AwaitPointerEventScope.dragSelectionHandle(
 internal const val WHEEL_SCROLL_ROWS = 3
 private const val PINCH_SCALE_STEP = 0.1f
 private const val PROGRAM_FLING_SCALE = 0.25f
+private const val WHEEL_SNAP_DELAY_MS = 120L

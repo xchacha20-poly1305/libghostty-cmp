@@ -1,5 +1,7 @@
 package io.github.xchacha20_poly1305.libghostty.compose
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,7 +74,7 @@ internal class TerminalController(
      * The rows read from [session]. A render state only reads the rows its terminal marks dirty, so each attached
      * session gets a new one; a reused state would keep the previous session's rows.
      */
-    var render = GhosttyRenderState()
+    var render = createRenderState()
         private set
 
     /** Changes whenever there is something new to draw. */
@@ -103,15 +105,25 @@ internal class TerminalController(
      */
     private var overscroll by mutableFloatStateOf(0f)
 
+    /** Sub-row pixel offset in `[0, cellHeight)` scrolled past `scrollbar.offset`, shifting content up. */
+    var scrollOffsetPx by mutableFloatStateOf(0f)
+        private set
+
+    private var scrollSnapJob: Job? = null
+
     /** Whether the bottom of the scrollback is shown at rest, so new output stays in sight. */
     private var followsBottom = true
 
     /** The last row with content the last time the viewport was at the bottom, or -1. */
     private var lastContentRow = -1
 
+    /** Top-left corner of the viewport clip rectangle in view coordinates. */
+    val viewportClipOrigin: Offset
+        get() = Offset(padding.left, overscroll)
+
     /** Where the grid's top left corner is drawn in the view. */
     val gridOrigin: Offset
-        get() = Offset(padding.left, overscroll)
+        get() = Offset(padding.left, overscroll - scrollOffsetPx)
 
     var layoutCoordinates: LayoutCoordinates? by mutableStateOf(null)
     var density = 1f
@@ -154,9 +166,10 @@ internal class TerminalController(
         kittyImages.clear()
         rowDrawCache.clear()
         composingText = null
-        render = GhosttyRenderState()
+        render = createRenderState()
         state.scrollbar = render.scrollbar
         overscroll = 0f
+        resetScrollOffset()
         followsBottom = true
         lastContentRow = -1
         session = newSession
@@ -176,6 +189,7 @@ internal class TerminalController(
     }
 
     fun dispose() {
+        cancelScrollSnap()
         rowDrawCache.dispose()
     }
 
@@ -215,6 +229,7 @@ internal class TerminalController(
         if (!force && newColumns == columns && newRows == rows) return
         columns = newColumns
         rows = newRows
+        resetScrollOffset()
         session.resize(columns, rows, size.widthPx.roundToInt(), size.heightPx)
         requestFrame()
     }
@@ -254,16 +269,23 @@ internal class TerminalController(
         }
     }
 
-    private enum class FrameResult { UPDATED, UNCHANGED, DEFERRED }
+    internal enum class FrameResult { UPDATED, UNCHANGED, DEFERRED }
 
-    private fun updateFrame(): FrameResult {
+    internal fun updateFrame(): FrameResult {
         val session = session ?: return FrameResult.UNCHANGED
-        val deferred = session.withTerminal { deferForSyncOutput(it) } ?: return FrameResult.UNCHANGED
+        var isProgramScreen = false
+        val deferred = session.withTerminal {
+            isProgramScreen = it.isAlternateScreen || it.isMouseTracking
+            deferForSyncOutput(it)
+        } ?: return FrameResult.UNCHANGED
         if (deferred) {
             return FrameResult.DEFERRED
         }
         val changed = render.update(session, session.selectionBackground, session.selectionForeground)
         state.scrollbar = render.scrollbar
+        if (render.scrollbar.isAtBottom || isProgramScreen) {
+            resetScrollOffset()
+        }
         if (changed && render.scrollbar.isAtBottom) {
             lastContentRow = findLastContentRow()
         }
@@ -660,7 +682,7 @@ internal class TerminalController(
         }
         val position = hoveredPosition ?: return null
         val glyphs = glyphs ?: return null
-        val local = position - gridOrigin
+        val local = position - viewportClipOrigin
         if (local.x < 0 || local.y < 0
             || local.x >= render.columns * glyphs.cellWidth
             || local.y >= render.rows * glyphs.cellHeight
@@ -790,7 +812,233 @@ internal class TerminalController(
     }
 
     private fun scrollViewport(deltaRows: Int) {
+        resetScrollOffset()
         session?.withTerminal { scrollScrollback(it, deltaRows) }
+    }
+
+    /**
+     * Scrolls by [deltaPx] pixels (positive moves toward the bottom of the scrollback). Program screens
+     * (alternate screen or mouse tracking) keep integer-row semantics with `scrollOffsetPx == 0f`. Scrollback
+     * consumes [deltaPx] smoothly across overscroll padding and [scrollOffsetPx], coalescing multi-row jumps into
+     * a single native `terminal.scroll(...)` call and avoiding native snapshots on pure sub-row deltas.
+     */
+    fun scrollPixels(deltaPx: Float, at: Cell) {
+        if (deltaPx == 0f) return
+        val cellHeight = glyphs?.cellHeight?.toFloat() ?: return
+        if (cellHeight <= 0f) return
+        val session = session ?: return
+        cancelScrollSnap()
+
+        var scrolledNativeRows = false
+        var emitUserScroll = false
+        session.withTerminal { terminal ->
+            if (terminal.isMouseTracking || terminal.isAlternateScreen) {
+                updateScrollOffsetPx(0f)
+                val rows = (deltaPx / cellHeight).toInt()
+                if (rows != 0) {
+                    if (terminal.isMouseTracking) {
+                        val button = if (rows > 0) GhosttyMouseButton.WHEEL_DOWN else GhosttyMouseButton.WHEEL_UP
+                        repeat(abs(rows)) {
+                            terminal.encodeMouse(GhosttyMouseAction.PRESS, button, at.column, at.row)
+                                ?.let(session::sendRawInput)
+                        }
+                    } else {
+                        val key = if (rows > 0) GhosttyKey.ARROW_DOWN else GhosttyKey.ARROW_UP
+                        repeat(abs(rows)) {
+                            encodeKeyTap(terminal, key, 0, 0, null)?.let(session::sendRawInput)
+                        }
+                    }
+                }
+                return@withTerminal
+            }
+
+            emitUserScroll = true
+            val initialOffset = terminal.scrollbar.offset
+            var scrollbar = terminal.scrollbar
+            var range = overscrollRange(scrollbar)
+
+            if (deltaPx > 0f) {
+                var remaining = deltaPx
+                val topPaddingEnd = max(0f, range.start)
+                if (overscroll > topPaddingEnd) {
+                    val consumed = min(remaining, overscroll - topPaddingEnd)
+                    overscroll -= consumed
+                    remaining -= consumed
+                }
+                if (remaining > 0f && (!scrollbar.isAtBottom || scrollOffsetPx > 0f)) {
+                    val maxOffset = (scrollbar.total - scrollbar.length).fastCoerceAtLeast(0L)
+                    val maxRowsDown = (maxOffset - scrollbar.offset).fastCoerceAtLeast(0L)
+                    val totalPx = scrollOffsetPx + remaining
+                    var desiredRows = floor(totalPx / cellHeight).toLong()
+                    if (desiredRows < maxRowsDown && totalPx - desiredRows * cellHeight >= cellHeight) {
+                        desiredRows++
+                    }
+                    if (desiredRows >= maxRowsDown) {
+                        val rowsToScroll = maxRowsDown.toInt()
+                        if (rowsToScroll > 0) {
+                            terminal.scroll(rowsToScroll)
+                        }
+                        val distanceToBottom = maxRowsDown * cellHeight - scrollOffsetPx
+                        remaining = (remaining - distanceToBottom).fastCoerceAtLeast(0f)
+                        updateScrollOffsetPx(0f)
+                    } else {
+                        val rowsToScroll = desiredRows.toInt()
+                        if (rowsToScroll > 0) {
+                            terminal.scroll(rowsToScroll)
+                        }
+                        updateScrollOffsetPx((totalPx - rowsToScroll * cellHeight).fastCoerceAtLeast(0f))
+                        remaining = 0f
+                    }
+                }
+                if (remaining > 0f) {
+                    scrollbar = terminal.scrollbar
+                    range = overscrollRange(scrollbar)
+                    if (scrollbar.isAtBottom && overscroll > range.start) {
+                        val consumed = min(remaining, overscroll - range.start)
+                        overscroll -= consumed
+                    }
+                }
+            } else {
+                var upPx = -deltaPx
+                if (overscroll < 0f) {
+                    val consumed = min(upPx, -overscroll)
+                    overscroll += consumed
+                    upPx -= consumed
+                }
+                if (upPx > 0f && (scrollbar.offset > 0L || scrollOffsetPx > 0f)) {
+                    if (upPx <= scrollOffsetPx) {
+                        updateScrollOffsetPx((scrollOffsetPx - upPx).fastCoerceAtLeast(0f))
+                        upPx = 0f
+                    } else {
+                        val beyondCurrentRow = upPx - scrollOffsetPx
+                        val rowsUp = ceil(beyondCurrentRow / cellHeight).toLong()
+                        if (rowsUp > scrollbar.offset) {
+                            val maxRowsUp = scrollbar.offset
+                            if (maxRowsUp > 0L) {
+                                terminal.scroll(-maxRowsUp.toInt())
+                            }
+                            val distanceToTop = maxRowsUp * cellHeight + scrollOffsetPx
+                            upPx = (upPx - distanceToTop).fastCoerceAtLeast(0f)
+                            updateScrollOffsetPx(0f)
+                        } else {
+                            val newOffsetPx = rowsUp * cellHeight - beyondCurrentRow
+                            if (newOffsetPx < cellHeight) {
+                                terminal.scroll(-rowsUp.toInt())
+                                updateScrollOffsetPx(newOffsetPx.fastCoerceAtLeast(0f))
+                            } else {
+                                val actualRows = (rowsUp - 1).toInt()
+                                if (actualRows > 0) {
+                                    terminal.scroll(-actualRows)
+                                }
+                                updateScrollOffsetPx(0f)
+                            }
+                            upPx = 0f
+                        }
+                    }
+                }
+                if (upPx > 0f) {
+                    scrollbar = terminal.scrollbar
+                    range = overscrollRange(scrollbar)
+                    if (scrollbar.offset == 0L && overscroll < range.endInclusive) {
+                        val consumed = min(upPx, range.endInclusive - overscroll)
+                        overscroll += consumed
+                    }
+                }
+            }
+
+            val finalScrollbar = terminal.scrollbar
+            scrolledNativeRows = finalScrollbar.offset != initialOffset
+            followsBottom = finalScrollbar.isAtBottom &&
+                scrollOffsetPx == 0f &&
+                overscroll <= overscrollRange(finalScrollbar).start
+            state.scrollbar = finalScrollbar
+        }
+
+        if (emitUserScroll) {
+            state.onUserScrolled()
+            if (scrolledNativeRows && updateFrame() == FrameResult.DEFERRED) {
+                requestFrame()
+            }
+        }
+    }
+
+    /**
+     * Smoothly settles a non-zero [scrollOffsetPx] to the nearest row boundary after an optional [delayMs].
+     * Cancelled immediately by new user scroll input or reset operations.
+     */
+    fun scheduleScrollSnap(delayMs: Long = 0L) {
+        cancelScrollSnap()
+        if (scrollOffsetPx == 0f || glyphs == null || scrollsProgram) return
+        val job = scope.launch {
+            runScrollSnap(delayMs)
+        }
+        scrollSnapJob = job
+        job.invokeOnCompletion {
+            if (scrollSnapJob === job) {
+                scrollSnapJob = null
+            }
+        }
+    }
+
+    fun cancelScrollSnap() {
+        scrollSnapJob?.cancel()
+        scrollSnapJob = null
+    }
+
+    private suspend fun runScrollSnap(delayMs: Long) {
+        if (delayMs > 0L) delay(delayMs)
+        val cellHeight = glyphs?.cellHeight?.toFloat() ?: return
+        if (cellHeight <= 0f || scrollsProgram) {
+            updateScrollOffsetPx(0f)
+            return
+        }
+        val start = scrollOffsetPx
+        if (start <= 0f) {
+            updateScrollOffsetPx(0f)
+            return
+        }
+        val snapDown = start >= cellHeight / 2f
+        val target = if (snapDown) cellHeight else 0f
+        Animatable(start).animateTo(target, tween(SCROLL_SNAP_DURATION_MS)) {
+            if (value < cellHeight) {
+                updateScrollOffsetPx(value.fastCoerceAtLeast(0f))
+            }
+        }
+        if (snapDown) {
+            val scrolled = session?.withTerminal { terminal ->
+                if (terminal.isMouseTracking || terminal.isAlternateScreen || terminal.scrollbar.isAtBottom) {
+                    false
+                } else {
+                    terminal.scroll(1)
+                    val scrollbar = terminal.scrollbar
+                    state.scrollbar = scrollbar
+                    followsBottom = scrollbar.isAtBottom && overscroll <= overscrollRange(scrollbar).start
+                    true
+                }
+            } ?: false
+            updateScrollOffsetPx(0f)
+            if (scrolled && updateFrame() == FrameResult.DEFERRED) {
+                requestFrame()
+            }
+        } else {
+            updateScrollOffsetPx(0f)
+        }
+    }
+
+    private fun updateScrollOffsetPx(value: Float) {
+        scrollOffsetPx = value
+        val cellHeight = glyphs?.cellHeight?.toFloat() ?: 0f
+        state.scrollOffsetFraction = if (cellHeight > 0f) value / cellHeight else 0f
+    }
+
+    private fun resetScrollOffset() {
+        cancelScrollSnap()
+        updateScrollOffsetPx(0f)
+    }
+
+    private fun createRenderState(): GhosttyRenderState = GhosttyRenderState().apply {
+        overscanAboveRequest = 1
+        overscanBelowRequest = 1
     }
 
     /**
@@ -799,6 +1047,7 @@ internal class TerminalController(
      * viewport itself moved.
      */
     private fun scrollScrollback(terminal: GhosttyTerminal, deltaRows: Int): Int {
+        resetScrollOffset()
         val offsetBefore = terminal.scrollbar.offset
         for (step in 0 until abs(deltaRows)) {
             val moved = if (deltaRows > 0) scrollRowDown(terminal) else scrollRowUp(terminal)
@@ -841,6 +1090,7 @@ internal class TerminalController(
     }
 
     fun scrollToBottom() {
+        resetScrollOffset()
         session?.withTerminal { it.scrollToBottom() }
         followsBottom = true
         requestFrame()
@@ -851,6 +1101,7 @@ internal class TerminalController(
      * below the top padding at the top of the scrollback and above the bottom padding at the bottom.
      */
     fun scrollTo(row: Long) {
+        resetScrollOffset()
         val session = session ?: return
         session.withTerminal { terminal ->
             val before = terminal.scrollbar
@@ -938,6 +1189,7 @@ internal class TerminalController(
         val SYNC_OUTPUT_RETRY = 32.milliseconds
         const val SYNC_OUTPUT_TIMEOUT_MS = 1000L
         val ACCESSIBILITY_TEXT_DELAY = 500.milliseconds
+        const val SCROLL_SNAP_DURATION_MS = 120
     }
 }
 

@@ -394,4 +394,126 @@ class GhosttyRenderStateTest {
             scrollSession.close()
         }
     }
+
+    @Test
+    fun overscanCapturesRowsAboveAndBelowAndClampsAtBounds() {
+        val scrollSession = GhosttyTerminalSession(
+            GhosttyTerminalSession.Options(columns = 20, rows = 5, maxScrollbackLines = 50),
+        )
+        try {
+            scrollSession.feedOutput(buildString {
+                for (i in 0 until 15) append("line-$i\r\n")
+            }.encodeToByteArray())
+            val state = GhosttyRenderState().apply {
+                overscanAboveRequest = 2
+                overscanBelowRequest = 2
+            }
+
+            // At bottom of scrollback: overscanAbove == 2, overscanBelow == 0, rows remains 5.
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+            assertEquals(5, state.rows)
+            assertEquals(2, state.overscanAbove)
+            assertEquals(0, state.overscanBelow)
+            assertEquals("line-9", state.text(-2))
+            assertEquals("line-10", state.text(-1))
+            assertEquals("line-11", state.text(0))
+
+            // Scroll into the middle: both overscanAbove and overscanBelow are populated.
+            scrollSession.withTerminal { it.scroll(-5) }
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+            assertEquals(5, state.rows)
+            assertEquals(2, state.overscanAbove)
+            assertEquals(2, state.overscanBelow)
+            assertEquals("line-4", state.text(-2))
+            assertEquals("line-5", state.text(-1))
+            assertEquals("line-6", state.text(0))
+            assertEquals("line-10", state.text(4))
+            assertEquals("line-11", state.text(5))
+            assertEquals("line-12", state.text(6))
+
+            // Scroll to top: overscanAbove clamps to 0, overscanBelow stays 2.
+            scrollSession.withTerminal { it.scroll(-100) }
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+            assertEquals(0, state.overscanAbove)
+            assertEquals(2, state.overscanBelow)
+            assertEquals("line-0", state.text(0))
+            assertEquals("line-5", state.text(5))
+            assertEquals("line-6", state.text(6))
+
+            // Alternate screen has no scrollback: both overscan counts clamp to 0.
+            scrollSession.feedOutput("\u001b[?1049h\u001b[HALT".encodeToByteArray())
+            assertTrue(scrollSession.withTerminal { state.update(it) }!!)
+            assertEquals(0, state.overscanAbove)
+            assertEquals(0, state.overscanBelow)
+            assertEquals("ALT", state.text(0))
+        } finally {
+            scrollSession.close()
+        }
+    }
+
+    @Test
+    fun overscanPreservesRowIdentityAcrossScroll() {
+        val scrollSession = GhosttyTerminalSession(
+            GhosttyTerminalSession.Options(columns = 20, rows = 5, maxScrollbackLines = 50),
+        )
+        try {
+            scrollSession.feedOutput(buildString {
+                for (i in 0 until 15) append("row-$i\r\n")
+            }.encodeToByteArray())
+            val state = GhosttyRenderState().apply {
+                overscanAboveRequest = 1
+                overscanBelowRequest = 1
+            }
+            scrollSession.withTerminal {
+                it.scroll(-5)
+                state.update(it)
+            }
+            assertEquals(1, state.overscanAbove)
+            assertEquals(1, state.overscanBelow)
+
+            val belowSerial = state.rowIdSerial(5)
+            val belowY = state.rowIdY(5)
+            val belowHash = state.rowContentHash(5)
+            val topSerial = state.rowIdSerial(0)
+            val topY = state.rowIdY(0)
+            val topHash = state.rowContentHash(0)
+
+            // Scrolling down 1 moves overscan-below row 5 into viewport row 4, and viewport row 0 into overscan-above -1.
+            scrollSession.withTerminal {
+                it.scroll(1)
+                state.update(it)
+            }
+            assertEquals(belowSerial, state.rowIdSerial(4))
+            assertEquals(belowY, state.rowIdY(4))
+            assertEquals(belowHash, state.rowContentHash(4))
+            assertEquals(topSerial, state.rowIdSerial(-1))
+            assertEquals(topY, state.rowIdY(-1))
+            assertEquals(topHash, state.rowContentHash(-1))
+        } finally {
+            scrollSession.close()
+        }
+    }
+
+    @Test
+    fun overscanIncludesKittyPlacementsInOverscanRows() {
+        prepareImages()
+        for (i in 0 until 5) write("top-$i\r\n")
+        // Cursor is now on the bottom row (line 5 overall); place image there, then scroll past it.
+        image(1)
+        for (i in 0 until 4) write("\r\nbelow-$i")
+        val state = GhosttyRenderState().apply {
+            overscanAboveRequest = 1
+            overscanBelowRequest = 1
+        }
+        // Scroll to top (offset == 0, viewport shows lines 0..4); image at line 5 sits in overscan-below row 5.
+        session.withTerminal {
+            it.scroll(-100)
+            state.update(it)
+        }
+        val placement = state.kittyPlacements.firstOrNull { it.imageId == 1 }
+        assertTrue(
+            placement != null && placement.row == state.rows,
+            "Expected image placement in overscan-below row ${state.rows}, got ${state.kittyPlacements}",
+        )
+    }
 }

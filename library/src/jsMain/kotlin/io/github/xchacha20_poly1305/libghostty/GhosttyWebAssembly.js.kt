@@ -9,7 +9,7 @@ import kotlinx.coroutines.await
 private val initializeWasm: dynamic = js("""(bytes) => {
     if (!globalThis.__libghosttyWasmLoading) {
         globalThis.__libghosttyWasmLoading = WebAssembly.instantiate(bytes, {}).then(({instance}) => {
-            if (instance.exports.ghostty_abi_version() !== 3) throw new Error('Ghostty Wasm ABI mismatch');
+            if (instance.exports.ghostty_abi_version() !== 4) throw new Error('Ghostty Wasm ABI mismatch');
             globalThis.__libghosttyWasm = instance.exports;
         }).catch(error => { delete globalThis.__libghosttyWasmLoading; throw error; });
     }

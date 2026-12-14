@@ -129,6 +129,10 @@ fn boolean(value: bool) jni.Boolean {
     return @intFromBool(value);
 }
 
+fn overscanCount(value: jni.Int) u16 {
+    return std.math.cast(u16, @max(value, 0)) orelse std.math.maxInt(u16);
+}
+
 /// Runs `encode` into a stack buffer, falling back to the heap for long
 /// output, and returns the bytes as a Java array (null when empty).
 fn encoded(env: *jni.Env, encode: anytype, args: anytype) jni.ByteArray {
@@ -413,20 +417,35 @@ const natives = struct {
     }
 
     /// With `full`, every row is written, not only those changed since the last snapshot.
-    pub fn nativeSnapshot(env: *jni.Env, _: jni.Object, handle: i64, buffer: jni.ByteBuffer, full: jni.Boolean) jni.Int {
+    pub fn nativeSnapshot(
+        env: *jni.Env,
+        _: jni.Object,
+        handle: i64,
+        buffer: jni.ByteBuffer,
+        full: jni.Boolean,
+        overscan_above: jni.Int,
+        overscan_below: jni.Int,
+    ) jni.Int {
         const base = env.call("GetDirectBufferAddress", .{buffer}) orelse return snapshot.failed;
         const cap = env.call("GetDirectBufferCapacity", .{buffer});
         if (cap < 0) return snapshot.failed;
         const s = session(handle);
         if (full != 0) s.markDirty();
-        return snapshot.write(s, base[0..@intCast(cap)]);
+        return snapshot.write(s, base[0..@intCast(cap)], overscanCount(overscan_above), overscanCount(overscan_below));
     }
 
     /// Captures the terminal into the render state; must be followed by `nativeFinishSnapshot`.
-    pub fn nativeBeginSnapshot(_: *jni.Env, _: jni.Object, handle: i64, full: jni.Boolean) jni.Boolean {
+    pub fn nativeBeginSnapshot(
+        _: *jni.Env,
+        _: jni.Object,
+        handle: i64,
+        full: jni.Boolean,
+        overscan_above: jni.Int,
+        overscan_below: jni.Int,
+    ) jni.Boolean {
         const s = session(handle);
         if (full != 0) s.markDirty();
-        return boolean(snapshot.begin(s));
+        return boolean(snapshot.begin(s, overscanCount(overscan_above), overscanCount(overscan_below)));
     }
 
     /// Completes a prior `nativeBeginSnapshot` and writes the snapshot into `buffer`.

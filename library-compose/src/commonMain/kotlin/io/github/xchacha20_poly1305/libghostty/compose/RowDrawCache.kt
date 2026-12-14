@@ -105,9 +105,10 @@ internal class RowDrawCache {
             return
         }
 
+        val slot = row + render.overscanAbove
         val version = render.rowVersion(row)
-        if (version != 0L && row < slotVersions.size && slotVersions[row] == version) {
-            val slotEntry = slotEntries[row]
+        if (version != 0L && slot in slotVersions.indices && slotVersions[slot] == version) {
+            val slotEntry = slotEntries[slot]
             if (slotEntry != null) {
                 // Keep active visible rows at the MRU end so scrolling other regions cannot evict them.
                 entries.remove(slotEntry.key)
@@ -127,7 +128,7 @@ internal class RowDrawCache {
         if (existing != null) {
             if (existing.contentHash == contentHash) {
                 entries[key] = existing
-                bindSlot(row, version, existing)
+                bindSlot(slot, version, existing)
                 hits++
                 existing.picture.draw(canvas, top)
                 return
@@ -146,7 +147,7 @@ internal class RowDrawCache {
         }
         val entry = Entry(key, contentHash, picture)
         entries[key] = entry
-        bindSlot(row, version, entry)
+        bindSlot(slot, version, entry)
         evictOverflow()
         picture.draw(canvas, top)
     }
@@ -172,20 +173,20 @@ internal class RowDrawCache {
         cachedThickness = 0f
     }
 
-    private fun bindSlot(row: Int, version: Long, entry: Entry) {
-        if (row !in slotEntries.indices) return
+    private fun bindSlot(slot: Int, version: Long, entry: Entry) {
+        if (slot !in slotEntries.indices) return
         val oldSlot = entry.slotIndex
         if (oldSlot in slotEntries.indices && slotEntries[oldSlot] === entry) {
             slotEntries[oldSlot] = null
             slotVersions[oldSlot] = 0L
         }
-        val displaced = slotEntries[row]
+        val displaced = slotEntries[slot]
         if (displaced != null && displaced !== entry) {
             displaced.slotIndex = -1
         }
-        slotEntries[row] = entry
-        slotVersions[row] = version
-        entry.slotIndex = row
+        slotEntries[slot] = entry
+        slotVersions[slot] = version
+        entry.slotIndex = slot
     }
 
     private fun unbindSlot(entry: Entry) {
