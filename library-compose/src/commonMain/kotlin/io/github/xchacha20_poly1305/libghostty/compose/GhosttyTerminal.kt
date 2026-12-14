@@ -19,10 +19,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -171,9 +173,16 @@ public fun GhosttyTerminal(
             .focusable()
             .terminalPointerInput(controller, focusRequester, decay)
             .selectionMagnifier { controller.magnifierCenter }
+            .drawWithContent {
+                drawContent()
+                controller.frame
+                drawTerminalOverlay(controller, handleColor)
+            }
+            // Keep the recorded grid when only the cursor or IME preedit changes.
+            .graphicsLayer {}
             .drawBehind {
                 controller.frame
-                drawTerminal(controller, handleColor, showHandles = true)
+                drawTerminalContent(controller)
             },
     ) {
         TerminalContextMenu(controller)

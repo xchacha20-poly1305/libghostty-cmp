@@ -37,31 +37,44 @@ internal object SelectionHandles {
     }
 }
 
-internal fun DrawScope.drawTerminal(controller: TerminalController, handleColor: Color, showHandles: Boolean) {
+private inline fun DrawScope.drawGrid(
+    controller: TerminalController,
+    draw: DrawScope.(GhosttyRenderState, GlyphPainter, Float, Float) -> Unit,
+) {
     val glyphs = controller.glyphs ?: return
     val render = controller.render
-    val background = Color(render.defaultBackground)
-    drawRect(background)
     if (render.columns == 0 || render.rows == 0) return
-
     val cellWidth = glyphs.cellWidth
     val cellHeight = glyphs.cellHeight.toFloat()
     val origin = controller.gridOrigin
     translate(origin.x, origin.y) {
         clipRect(right = render.columns * cellWidth, bottom = render.rows * cellHeight) {
-            drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.BELOW_BACKGROUND)
-            drawBackgrounds(render, cellWidth, cellHeight)
-            drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.BELOW_TEXT)
-            drawText(render, glyphs, cellWidth, cellHeight, controller.hoveredLink()?.cells)
-            drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.ABOVE_TEXT)
-            if (controller.cursorBlinkOn || !render.cursorBlinking) {
-                drawCursor(render, glyphs, cellWidth, cellHeight)
-            }
-            drawComposingText(controller, glyphs, cellWidth, cellHeight)
-            drawPasswordIndicator(render, cellWidth, cellHeight)
+            draw(render, glyphs, cellWidth, cellHeight)
         }
     }
-    if (showHandles && controller.selectionActive) {
+}
+
+internal fun DrawScope.drawTerminalContent(controller: TerminalController) {
+    if (controller.glyphs == null) return
+    drawRect(Color(controller.render.defaultBackground))
+    drawGrid(controller) { render, glyphs, cellWidth, cellHeight ->
+        drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.BELOW_BACKGROUND)
+        drawBackgrounds(render, cellWidth, cellHeight)
+        drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.BELOW_TEXT)
+        drawText(render, glyphs, cellWidth, cellHeight, controller.hoveredLink()?.cells)
+        drawKittyImages(controller, cellWidth, cellHeight, GhosttyImageLayer.ABOVE_TEXT)
+    }
+}
+
+internal fun DrawScope.drawTerminalOverlay(controller: TerminalController, handleColor: Color) {
+    drawGrid(controller) { render, glyphs, cellWidth, cellHeight ->
+        if (controller.cursorBlinkOn || !render.cursorBlinking) {
+            drawCursor(render, glyphs, cellWidth, cellHeight)
+        }
+        drawComposingText(controller, glyphs, cellWidth, cellHeight)
+        drawPasswordIndicator(render, cellWidth, cellHeight)
+    }
+    if (controller.selectionActive) {
         drawSelectionHandles(controller, handleColor)
     }
 }
