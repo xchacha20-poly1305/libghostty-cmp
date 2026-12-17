@@ -74,7 +74,7 @@ kotlin {
             resources.srcDir(packageDemoRootfs.map { it.destinationDirectory })
             dependencies {
                 implementation(libs.kotlinx.browser)
-                npm("unkernel", "0.3.0-261208-e33fa0c")
+                npm("unkernel", "v0.3.0-261211-8c60aa6")
                 implementation(project(":library-compose"))
                 implementation(libs.compose.foundation)
                 implementation(libs.compose.material3)
