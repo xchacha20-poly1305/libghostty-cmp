@@ -10,5 +10,5 @@ package io.github.xchacha20_poly1305.libghostty
 internal class GhosttyVtCallbacks(private val session: GhosttyTerminalSession) {
     fun clipboardHasText(): Boolean = session.clipboardHasText()
 
-    fun readClipboardForProgram(granted: Boolean): ByteArray? = session.readClipboardForProgram(granted)
+    fun readClipboardForProgram(): ByteArray? = session.readClipboardForProgram()
 }

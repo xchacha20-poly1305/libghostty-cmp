@@ -12,7 +12,7 @@ pub const std_options: std.Options = .{ .logFn = discardLog };
 fn discardLog(comptime _: std.log.Level, comptime _: @EnumLiteral(), comptime _: []const u8, _: anytype) void {}
 
 export fn ghostty_abi_version() u32 {
-    return 4;
+    return 5;
 }
 export fn ghostty_alloc(len: usize) usize {
     return @intFromPtr((alloc.alloc(u8, len) catch return 0).ptr);
@@ -86,6 +86,7 @@ const Operation = enum(i32) {
     is_paste_safe_with_mode = 35,
     begin_snapshot = 36,
     finish_snapshot = 37,
+    set_clipboard_read_policy = 38,
 };
 
 /// Operation numbers are mirrored in GhosttyWasmBackend. Scalar returns use i32; arrays use result bytes.
@@ -212,6 +213,7 @@ export fn ghostty_call(op: i32, handle: usize, a: i32, b: i32, c: i32, d: i32, e
             result.resize(alloc, @intCast(@max(a, 0))) catch return -1;
             return snapshot.finish(s, result.items);
         },
+        .set_clipboard_read_policy => s.setClipboardReadPolicy(a),
         .kitty_placements, .kitty_image => return 0, // Kitty images are outside the browser feature set.
         .encode_key => return encoded(vt.input.encodeKey, .{ vt.input.KeyEvent{
             .key = std.enums.fromInt(vt.input.Key, a) orelse .unidentified,

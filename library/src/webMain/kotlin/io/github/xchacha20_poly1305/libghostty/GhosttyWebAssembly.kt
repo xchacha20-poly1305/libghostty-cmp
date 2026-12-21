@@ -102,6 +102,7 @@ private enum class WasmOperation(val code: Int) {
     IS_PASTE_SAFE_WITH_MODE(35),
     BEGIN_SNAPSHOT(36),
     FINISH_SNAPSHOT(37),
+    SET_CLIPBOARD_READ_POLICY(38),
 }
 
 private object GhosttyWasmBackend : GhosttyBackend {
@@ -194,6 +195,10 @@ private object GhosttyWasmBackend : GhosttyBackend {
 
     override fun nativeGetProgress(handle: Long): IntArray? {
         return call(WasmOperation.PROGRESS, handle).ints()
+    }
+
+    override fun nativeSetClipboardReadPolicy(handle: Long, policy: Int) {
+        call(WasmOperation.SET_CLIPBOARD_READ_POLICY, handle, policy)
     }
 
     override fun nativeSetColorScheme(handle: Long, dark: Boolean): ByteArray?  {

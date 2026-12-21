@@ -141,6 +141,30 @@ class GhosttyVtBridgeTest {
     }
 
     @Test
+    fun clipboardReadPolicyControlsPromptEvent() {
+        assertEquals("\u001b]52;c;\u001b\\", write("\u001b]52;c;?\u001b\\"))
+        assertEquals(
+            GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT,
+            GhosttyVt.nativeTakeEventFlags(handle) and GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT,
+        )
+
+        GhosttyVt.nativeSetClipboardReadPolicy(handle, GhosttyVt.CLIPBOARD_READ_DENY)
+        assertEquals("\u001b]52;c;\u001b\\", write("\u001b]52;c;?\u001b\\"))
+        assertEquals(0, GhosttyVt.nativeTakeEventFlags(handle) and GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT)
+
+        GhosttyVt.nativeSetClipboardReadPolicy(handle, GhosttyVt.CLIPBOARD_READ_ALLOW)
+        assertEquals("\u001b]52;c;\u001b\\", write("\u001b]52;c;?\u001b\\"))
+        assertEquals(0, GhosttyVt.nativeTakeEventFlags(handle) and GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT)
+
+        GhosttyVt.nativeSetClipboardReadPolicy(handle, GhosttyVt.CLIPBOARD_READ_ASK)
+        assertEquals("\u001b]52;c;\u001b\\", write("\u001b]52;c;?\u001b\\"))
+        assertEquals(
+            GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT,
+            GhosttyVt.nativeTakeEventFlags(handle) and GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT,
+        )
+    }
+
+    @Test
     fun notificationsQueueInOrder() {
         write("\u001b]777;notify;First;one\u0007\u001b]777;notify;Second;two\u0007")
         assertEquals(

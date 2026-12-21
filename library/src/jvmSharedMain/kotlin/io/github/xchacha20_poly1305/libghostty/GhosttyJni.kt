@@ -38,6 +38,8 @@ internal object GhosttyJni : GhosttyBackend {
 
     external override fun nativeGetProgress(handle: Long): IntArray?
 
+    external override fun nativeSetClipboardReadPolicy(handle: Long, policy: Int)
+
     external override fun nativeSetColorScheme(handle: Long, dark: Boolean): ByteArray?
 
     external override fun nativeEncodeFocus(handle: Long, gained: Boolean): ByteArray?

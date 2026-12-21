@@ -36,13 +36,12 @@ const JniCallbacks = struct {
         return !env.clearException() and result != 0;
     }
 
-    fn read(context: ?*anyopaque, allocator: std.mem.Allocator, granted: bool) ?[]u8 {
+    fn read(context: ?*anyopaque, allocator: std.mem.Allocator) ?[]u8 {
         const self: *JniCallbacks = @ptrCast(@alignCast(context.?));
         if (self.object == null) return null;
         const env = self.env orelse return null;
         const methods = callback_methods orelse return null;
-        const args = [_]jni.Value{.{ .z = @intFromBool(granted) }};
-        const data: jni.ByteArray = @ptrCast(env.call("CallObjectMethodA", .{ self.object, methods.read_clipboard_for_program, &args }));
+        const data: jni.ByteArray = @ptrCast(env.call("CallObjectMethodA", .{ self.object, methods.read_clipboard_for_program, null }));
         if (env.clearException() or data == null) return null;
         defer env.call("DeleteLocalRef", .{data});
         return env.byteArrayAlloc(allocator, data) catch null;
@@ -88,7 +87,7 @@ export fn JNI_OnLoad(vm: *jni.JavaVm, _: ?*anyopaque) jni.Int {
     const callbacks_cls = env.call("FindClass", .{callbacks_class}) orelse return jni.err;
     callback_methods = .{
         .clipboard_has_text = env.call("GetMethodID", .{ callbacks_cls, "clipboardHasText", "()Z" }) orelse return jni.err,
-        .read_clipboard_for_program = env.call("GetMethodID", .{ callbacks_cls, "readClipboardForProgram", "(Z)[B" }) orelse return jni.err,
+        .read_clipboard_for_program = env.call("GetMethodID", .{ callbacks_cls, "readClipboardForProgram", "()[B" }) orelse return jni.err,
     };
 
     vt.sys.decode_png = &decodePng;
@@ -316,6 +315,10 @@ const natives = struct {
     pub fn nativeGetProgress(env: *jni.Env, _: jni.Object, handle: i64) jni.IntArray {
         const s = session(handle);
         return env.newIntArray(&.{ s.progress_state, s.progress_percent });
+    }
+
+    pub fn nativeSetClipboardReadPolicy(_: *jni.Env, _: jni.Object, handle: i64, policy: jni.Int) void {
+        session(handle).setClipboardReadPolicy(policy);
     }
 
     /// Records the host's color scheme and returns the report to send when

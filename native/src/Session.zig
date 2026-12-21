@@ -19,6 +19,14 @@ pub const Event = struct {
     pub const notification: i32 = 1 << 4;
     pub const progress: i32 = 1 << 5;
     pub const colors: i32 = 1 << 6;
+    pub const clipboard_read_prompt: i32 = 1 << 7;
+};
+
+/// Mirrored by `GhosttyVt.CLIPBOARD_READ_*`.
+pub const ClipboardReadPolicy = enum(i32) {
+    ask = 0,
+    deny = 1,
+    allow = 2,
 };
 
 const max_pending_notifications = 16;
@@ -71,15 +79,16 @@ progress_state: i32 = 0,
 progress_percent: i32 = -1,
 color_scheme_dark: bool = true,
 background: i32 = 0,
+clipboard_read_policy: ClipboardReadPolicy = .ask,
 
 /// Host callbacks are optional and synchronous. The host owns their context.
-/// Browser hosts deny program clipboard reads; JNI hosts ask Kotlin for approved data.
+/// Browser hosts deny program clipboard reads; JNI hosts ask Kotlin for clipboard data.
 callbacks: Callbacks = .{},
 
 pub const Callbacks = struct {
     context: ?*anyopaque = null,
     has_text: ?*const fn (?*anyopaque) bool = null,
-    read: ?*const fn (?*anyopaque, std.mem.Allocator, bool) ?[]u8 = null,
+    read: ?*const fn (?*anyopaque, std.mem.Allocator) ?[]u8 = null,
 };
 
 pub const Options = struct {
@@ -221,6 +230,10 @@ pub fn markDirty(self: *Session) void {
     self.render.dirty = .full;
 }
 
+pub fn setClipboardReadPolicy(self: *Session, policy: i32) void {
+    self.clipboard_read_policy = std.enums.fromInt(ClipboardReadPolicy, policy) orelse return;
+}
+
 pub fn effectiveBackground(self: *Session) i32 {
     const rgb = self.terminal.colors.background.get() orelse return 0;
     return argb(rgb);
@@ -328,8 +341,8 @@ fn clipboardWrite(handler: *Handler, write_: vt.clipboard.Write) void {
     write_.reply(.{ .success = .{} });
 }
 
-/// Reads go up to Kotlin, which owns the system clipboard and asks the user
-/// before a program may read it.
+/// Reads go up to Kotlin, which owns the system clipboard, subject to
+/// `clipboard_read_policy`.
 fn clipboardRead(handler: *Handler, read: vt.clipboard.Read) void {
     const self = fromHandler(handler);
     const callback = self.callbacks.read orelse return read.reply(.denied);
@@ -342,12 +355,22 @@ fn clipboardRead(handler: *Handler, read: vt.clipboard.Read) void {
         break :available if (has(self.callbacks.context)) &.{"text/plain"} else &.{};
     };
     const mime = text_mime orelse return read.reply(.{ .success = .{ .available = available } });
-    const text = callback(self.callbacks.context, self.alloc, read.granted) orelse return read.reply(.denied);
+    if (!read.granted) {
+        switch (self.clipboard_read_policy) {
+            .ask => {
+                self.pending_events |= Event.clipboard_read_prompt;
+                return read.reply(.denied);
+            },
+            .deny => return read.reply(.denied),
+            .allow => {},
+        }
+    }
+    const text = callback(self.callbacks.context, self.alloc) orelse return read.reply(.denied);
     defer self.alloc.free(text);
     const contents = [_]vt.clipboard.Content{.{ .mime = mime, .data = text }};
     read.reply(.{ .success = .{
         .contents = if (text.len > 0) &contents else &.{},
         .available = available,
-        .remember = true,
+        .remember = false,
     } });
 }

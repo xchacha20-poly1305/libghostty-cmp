@@ -58,6 +58,35 @@ public class GhosttyTerminalSession(
     }
 
     /**
+     * Controls how this session handles program requests to read the clipboard (OSC 52).
+     *
+     * @since 0.6.1
+     */
+    public enum class ClipboardReadPolicy(internal val nativeValue: Int) {
+        /**
+         * Denies program clipboard reads without prompting the user.
+         *
+         * @since 0.6.1
+         */
+        DENY(GhosttyVt.CLIPBOARD_READ_DENY),
+
+        /**
+         * Denies the initial read and prompts the user through the attached [GhosttyTerminalHost].
+         * Approving the prompt switches the policy to [ALLOW].
+         *
+         * @since 0.6.1
+         */
+        ASK(GhosttyVt.CLIPBOARD_READ_ASK),
+
+        /**
+         * Allows program clipboard reads without prompting.
+         *
+         * @since 0.6.1
+         */
+        ALLOW(GhosttyVt.CLIPBOARD_READ_ALLOW),
+    }
+
+    /**
      * Controls when [paste] requires confirmation.
      *
      * @since 0.6.0
@@ -247,9 +276,44 @@ public class GhosttyTerminalSession(
     public var host: GhosttyTerminalHost? = null
         private set
 
+    /**
+     * Controls whether terminal programs may read [clipboard] via OSC 52.
+     *
+     * Must be written on the main thread.
+     *
+     * @since 0.6.1
+     */
     @Volatile
-    private var clipboardReadApproved = false
-    private val clipboardReadPromptPending = AtomicBoolean(false)
+    public var clipboardReadPolicy: ClipboardReadPolicy = ClipboardReadPolicy.ASK
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value != ClipboardReadPolicy.ASK) cancelClipboardPrompt()
+            withHandle { GhosttyVt.nativeSetClipboardReadPolicy(it, value.nativeValue) }
+        }
+
+    private var pendingClipboardPrompt: ClipboardPrompt? = null
+
+    private inner class ClipboardPrompt {
+        fun complete(approved: Boolean) {
+            if (pendingClipboardPrompt !== this) return
+            pendingClipboardPrompt = null
+            if (approved) clipboardReadPolicy = ClipboardReadPolicy.ALLOW
+        }
+    }
+
+    private fun cancelClipboardPrompt() {
+        pendingClipboardPrompt = null
+    }
+
+    private fun requestClipboardRead() {
+        val host = host ?: return
+        if (pendingClipboardPrompt != null || clipboardReadPolicy != ClipboardReadPolicy.ASK) return
+        val prompt = ClipboardPrompt()
+        pendingClipboardPrompt = prompt
+        host.requestClipboardRead(prompt::complete)
+    }
+
     private var cellWidthPixels = 0
     private var cellHeightPixels = 0
 
@@ -271,7 +335,10 @@ public class GhosttyTerminalSession(
     }
 
     public fun detach(host: GhosttyTerminalHost) {
-        if (this.host === host) this.host = null
+        if (this.host === host) {
+            cancelClipboardPrompt()
+            this.host = null
+        }
     }
 
     public fun feedOutput(data: ByteArray, offset: Int = 0, length: Int = data.size - offset) {
@@ -361,6 +428,9 @@ public class GhosttyTerminalSession(
         if (flags and GhosttyVt.EVENT_COLORS != 0) {
             backgroundColor.value = GhosttyVt.nativeGetBackgroundColor(handle).takeIf { it != 0 }
         }
+        if (flags and GhosttyVt.EVENT_CLIPBOARD_READ_PROMPT != 0) {
+            requestClipboardRead()
+        }
     }
 
     public fun setColorScheme(dark: Boolean) {
@@ -375,24 +445,8 @@ public class GhosttyTerminalSession(
         false
     }
 
-    internal fun readClipboardForProgram(granted: Boolean): ByteArray? {
+    internal fun readClipboardForProgram(): ByteArray? {
         val clipboard = clipboard ?: return null
-        if (!granted && !clipboardReadApproved) {
-            if (clipboardReadPromptPending.compareAndSet(expectedValue = false, newValue = true)) {
-                mainScope.launch {
-                    val host = host
-                    if (host == null) {
-                        clipboardReadPromptPending.store(false)
-                        return@launch
-                    }
-                    host.requestClipboardRead { approved ->
-                        clipboardReadPromptPending.store(false)
-                        if (approved) clipboardReadApproved = true
-                    }
-                }
-            }
-            return null
-        }
         return try {
             clipboard.getText().orEmpty().encodeToByteArray()
         } catch (e: Exception) {
@@ -567,6 +621,7 @@ public class GhosttyTerminalSession(
     }
 
     public fun close() {
+        cancelClipboardPrompt()
         try {
             transport?.close()
         } catch (e: Exception) {

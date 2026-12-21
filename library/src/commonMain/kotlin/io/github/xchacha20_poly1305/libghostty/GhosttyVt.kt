@@ -32,6 +32,8 @@ internal interface GhosttyBackend {
 
     fun nativeGetProgress(handle: Long): IntArray?
 
+    fun nativeSetClipboardReadPolicy(handle: Long, policy: Int)
+
     fun nativeSetColorScheme(handle: Long, dark: Boolean): ByteArray?
 
     fun nativeEncodeFocus(handle: Long, gained: Boolean): ByteArray?
@@ -143,6 +145,10 @@ internal object GhosttyVt : GhosttyBackend by platformBackend() {
     const val EVENT_NOTIFICATION = 1 shl 4
     const val EVENT_PROGRESS = 1 shl 5
     const val EVENT_COLORS = 1 shl 6
+    const val EVENT_CLIPBOARD_READ_PROMPT = 1 shl 7
+    const val CLIPBOARD_READ_ASK = 0
+    const val CLIPBOARD_READ_DENY = 1
+    const val CLIPBOARD_READ_ALLOW = 2
     const val PROGRESS_STATE_REMOVE = 0
     const val PROGRESS_STATE_SET = 1
     const val PROGRESS_STATE_ERROR = 2
