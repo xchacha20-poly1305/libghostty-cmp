@@ -14,11 +14,11 @@ Add `mavenCentral()` to your Gradle repositories. These coordinates use the publ
 
 ```kotlin
 dependencies {
-    implementation("io.github.xchacha20-poly1305:libghostty:0.6.0")
+    implementation("io.github.xchacha20-poly1305:libghostty:0.6.1")
     // Optional Compose Multiplatform UI
-    implementation("io.github.xchacha20-poly1305:libghostty-compose:0.6.0")
+    implementation("io.github.xchacha20-poly1305:libghostty-compose:0.6.1")
     // Optional themes, terminfo, and font utilities on Android and desktop JVM
-    implementation("io.github.xchacha20-poly1305:libghostty-extras:0.6.0")
+    implementation("io.github.xchacha20-poly1305:libghostty-extras:0.6.1")
 }
 ```
 
