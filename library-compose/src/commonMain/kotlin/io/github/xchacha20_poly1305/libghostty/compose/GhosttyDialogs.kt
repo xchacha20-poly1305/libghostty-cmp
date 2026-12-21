@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -46,52 +47,40 @@ public fun GhosttyDialogs(
     state: GhosttyTerminalState,
     pasteConfirmation: @Composable (text: String, confirm: () -> Unit, dismiss: () -> Unit) -> Unit,
 ) {
+    DisposableEffect(state) {
+        state.dialogsAttached = true
+        onDispose {
+            state.dialogsAttached = false
+            state.dismissDialog()
+        }
+    }
     when (val request = state.dialogRequest) {
         null -> {}
 
         is GhosttyTerminalState.DialogRequest.UnsafePaste -> pasteConfirmation(
             request.confirmation.text,
-            {
-                if (state.dialogRequest === request) {
-                    state.dialogRequest = null
-                    if (request.confirmation.confirm()) request.onConfirmed()
-                }
-            },
-            {
-                if (state.dialogRequest === request) {
-                    state.dialogRequest = null
-                    request.confirmation.cancel()
-                }
-            },
+            { state.confirmUnsafePaste(request) },
+            { state.dismissDialog(request) },
         )
 
         is GhosttyTerminalState.DialogRequest.ClipboardRead -> AlertDialog(
-            onDismissRequest = {
-                state.dialogRequest = null
-                request.respond(false)
-            },
+            onDismissRequest = { state.confirmClipboardRead(request, approved = false) },
             title = { Text(stringResource(Res.string.ghostty_clipboard_read_title)) },
             text = { Text(stringResource(Res.string.ghostty_clipboard_read_message)) },
             confirmButton = {
-                TextButton(onClick = {
-                    state.dialogRequest = null
-                    request.respond(true)
-                }) {
+                TextButton(onClick = { state.confirmClipboardRead(request, approved = true) }) {
                     Text(stringResource(Res.string.ghostty_clipboard_read_allow))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    state.dialogRequest = null
-                    request.respond(false)
-                }) {
+                TextButton(onClick = { state.confirmClipboardRead(request, approved = false) }) {
                     Text(stringResource(Res.string.ghostty_cancel))
                 }
             },
         )
 
         is GhosttyTerminalState.DialogRequest.LinkMenu -> AlertDialog(
-            onDismissRequest = { state.dialogRequest = null },
+            onDismissRequest = { state.dismissDialog(request) },
             title = { Text(request.url) },
             text = {
                 Column {
@@ -99,27 +88,21 @@ public fun GhosttyDialogs(
                         stringResource(Res.string.ghostty_open_link),
                         Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                state.dialogRequest = null
-                                request.openLink()
-                            }
+                            .clickable { state.openLink(request) }
                             .padding(vertical = 12.dp),
                     )
                     Text(
                         stringResource(Res.string.ghostty_copy_link),
                         Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                state.dialogRequest = null
-                                request.copyUrl()
-                            }
+                            .clickable { state.copyLink(request) }
                             .padding(vertical = 12.dp),
                     )
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { state.dialogRequest = null }) {
+                TextButton(onClick = { state.dismissDialog(request) }) {
                     Text(stringResource(Res.string.ghostty_cancel))
                 }
             },

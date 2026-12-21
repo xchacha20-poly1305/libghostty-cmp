@@ -169,7 +169,58 @@ public class GhosttyTerminalState {
         class LinkMenu(val url: String, val openLink: () -> Unit, val copyUrl: () -> Unit) : DialogRequest
     }
 
+    internal var dialogsAttached: Boolean = false
+
     internal var dialogRequest: DialogRequest? by mutableStateOf(null)
+        private set
+
+    internal fun showDialog(request: DialogRequest) {
+        if (request is DialogRequest.ClipboardRead && !dialogsAttached) {
+            request.respond(false)
+            return
+        }
+        dismissDialog()
+        dialogRequest = request
+    }
+
+    internal fun dismissDialog() {
+        val request = dialogRequest ?: return
+        dialogRequest = null
+        when (request) {
+            is DialogRequest.UnsafePaste -> request.confirmation.cancel()
+            is DialogRequest.ClipboardRead -> request.respond(false)
+            is DialogRequest.LinkMenu -> Unit
+        }
+    }
+
+    internal fun dismissDialog(request: DialogRequest) {
+        if (dialogRequest !== request) return
+        dismissDialog()
+    }
+
+    internal fun confirmUnsafePaste(request: DialogRequest.UnsafePaste) {
+        if (dialogRequest !== request) return
+        dialogRequest = null
+        if (request.confirmation.confirm()) request.onConfirmed()
+    }
+
+    internal fun confirmClipboardRead(request: DialogRequest.ClipboardRead, approved: Boolean) {
+        if (dialogRequest !== request) return
+        dialogRequest = null
+        request.respond(approved)
+    }
+
+    internal fun openLink(request: DialogRequest.LinkMenu) {
+        if (dialogRequest !== request) return
+        dialogRequest = null
+        request.openLink()
+    }
+
+    internal fun copyLink(request: DialogRequest.LinkMenu) {
+        if (dialogRequest !== request) return
+        dialogRequest = null
+        request.copyUrl()
+    }
 }
 
 @Composable

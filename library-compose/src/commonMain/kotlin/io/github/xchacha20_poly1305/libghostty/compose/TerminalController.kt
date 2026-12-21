@@ -157,10 +157,7 @@ internal class TerminalController(
 
     fun attach(newSession: GhosttyTerminalSession?) {
         if (newSession === session) return
-        (state.dialogRequest as? GhosttyTerminalState.DialogRequest.UnsafePaste)?.let {
-            it.confirmation.cancel()
-            state.dialogRequest = null
-        }
+        state.dismissDialog()
         if (selectionActive) clearSelection()
         session?.detach(this)
         kittyImages.clear()
@@ -189,6 +186,7 @@ internal class TerminalController(
     }
 
     fun dispose() {
+        state.dismissDialog()
         cancelScrollSnap()
         rowDrawCache.dispose()
     }
@@ -245,7 +243,7 @@ internal class TerminalController(
     }
 
     override fun requestClipboardRead(respond: (approved: Boolean) -> Unit) {
-        state.dialogRequest = GhosttyTerminalState.DialogRequest.ClipboardRead(respond)
+        state.showDialog(GhosttyTerminalState.DialogRequest.ClipboardRead(respond))
     }
 
     override fun onClipboardWritten(text: String) {
@@ -527,7 +525,7 @@ internal class TerminalController(
             GhosttyTerminalSession.PasteResult.Sent -> prepareForInput()
             GhosttyTerminalSession.PasteResult.Ignored -> Unit
             is GhosttyTerminalSession.PasteResult.NeedsConfirmation -> {
-                state.dialogRequest = GhosttyTerminalState.DialogRequest.UnsafePaste(result, ::prepareForInput)
+                state.showDialog(GhosttyTerminalState.DialogRequest.UnsafePaste(result, ::prepareForInput))
             }
         }
     }
@@ -761,10 +759,12 @@ internal class TerminalController(
     }
 
     fun showLinkMenu(url: String) {
-        state.dialogRequest = GhosttyTerminalState.DialogRequest.LinkMenu(
-            url,
-            openLink = { uriHandler.openUri(url) },
-            copyUrl = { copyToClipboard(url, GhosttyCopySource.LINK) },
+        state.showDialog(
+            GhosttyTerminalState.DialogRequest.LinkMenu(
+                url,
+                openLink = { uriHandler.openUri(url) },
+                copyUrl = { copyToClipboard(url, GhosttyCopySource.LINK) },
+            ),
         )
     }
 
