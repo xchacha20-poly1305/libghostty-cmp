@@ -5,6 +5,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -120,6 +122,55 @@ class GhosttyTerminalSessionTest {
             session.feedOutput("\u001b[?2048l".toByteArray(Charsets.UTF_8))
             session.resize(80, 24, 9, 18)
             assertEquals("", sent.toString(Charsets.UTF_8.name()))
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun feedOutputUsesRemainingLengthWhenOffsetIsNonZero() {
+        val session = GhosttyTerminalSession()
+        try {
+            val data = "prefixhello".toByteArray(Charsets.UTF_8)
+            session.feedOutput(data, offset = 6)
+            assertEquals("hello", session.screenText()?.trim())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun feedOutputZeroLengthDoesNotDispatch() {
+        val session = GhosttyTerminalSession()
+        val changed = CountDownLatch(1)
+        session.attach(object : GhosttyTerminalHost {
+            override fun onTerminalChanged() {
+                changed.countDown()
+            }
+        })
+        try {
+            val data = "hello".toByteArray(Charsets.UTF_8)
+            session.feedOutput(data, offset = 2, length = 0)
+            session.feedOutput(data, offset = data.size, length = 0)
+            session.feedOutput(ByteArray(0))
+            assertFalse(changed.await(200, TimeUnit.MILLISECONDS))
+            assertEquals("", session.screenText()?.trim())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun feedOutputRejectsInvalidBounds() {
+        val session = GhosttyTerminalSession()
+        try {
+            val data = "hello".toByteArray(Charsets.UTF_8)
+            assertFailsWith<IllegalArgumentException> { session.feedOutput(data, offset = -1, length = 1) }
+            assertFailsWith<IllegalArgumentException> { session.feedOutput(data, offset = 0, length = -1) }
+            assertFailsWith<IllegalArgumentException> { session.feedOutput(data, offset = 6, length = 0) }
+            assertFailsWith<IllegalArgumentException> { session.feedOutput(data, offset = 3, length = 3) }
+            assertFailsWith<IllegalArgumentException> { session.feedOutput(data, offset = 1, length = Int.MAX_VALUE) }
+            assertFailsWith<IllegalArgumentException> { session.feedOutput(data, offset = 6) }
         } finally {
             session.close()
         }

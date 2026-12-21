@@ -274,7 +274,11 @@ public class GhosttyTerminalSession(
         if (this.host === host) this.host = null
     }
 
-    public fun feedOutput(data: ByteArray, offset: Int = 0, length: Int = data.size) {
+    public fun feedOutput(data: ByteArray, offset: Int = 0, length: Int = data.size - offset) {
+        require(offset >= 0 && length >= 0 && offset <= data.size - length) {
+            "Invalid slice: offset=$offset, length=$length, size=${data.size}"
+        }
+        if (length == 0) return
         val response = withHandle { GhosttyVt.nativeWrite(it, data, offset, length) }
         if (response != null && response.isNotEmpty()) {
             // timg abandons its kitty graphics probe when the DA1 reply does not
