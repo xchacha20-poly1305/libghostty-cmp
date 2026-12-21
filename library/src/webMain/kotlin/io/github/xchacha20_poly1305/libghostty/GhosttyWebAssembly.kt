@@ -168,8 +168,8 @@ private object GhosttyWasmBackend : GhosttyBackend {
         return call(WasmOperation.WRITE, handle, data = data.copyOfRange(offset, offset + length)).data()
     }
 
-    override fun nativeResize(handle: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int) {
-        call(WasmOperation.RESIZE, handle, cols, rows, cellWidthPx, cellHeightPx)
+    override fun nativeResize(handle: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int): ByteArray? {
+        return call(WasmOperation.RESIZE, handle, cols, rows, cellWidthPx, cellHeightPx).data()
     }
 
     override fun nativeTakeEventFlags(handle: Long): Int {

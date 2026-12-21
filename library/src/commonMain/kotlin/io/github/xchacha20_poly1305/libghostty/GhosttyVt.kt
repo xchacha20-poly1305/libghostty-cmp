@@ -18,7 +18,7 @@ internal interface GhosttyBackend {
 
     fun nativeWrite(handle: Long, data: ByteArray, offset: Int, length: Int): ByteArray?
 
-    fun nativeResize(handle: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int)
+    fun nativeResize(handle: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int): ByteArray?
 
     fun nativeTakeEventFlags(handle: Long): Int
 

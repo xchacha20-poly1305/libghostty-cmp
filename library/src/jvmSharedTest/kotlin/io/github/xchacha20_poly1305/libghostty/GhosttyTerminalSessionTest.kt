@@ -92,4 +92,36 @@ class GhosttyTerminalSessionTest {
             session.close()
         }
     }
+
+    @Test
+    fun resizeForwardsInBandSizeReportWhenMode2048Enabled() {
+        val session = GhosttyTerminalSession()
+        val sent = ByteArrayOutputStream()
+        session.transport = object : GhosttyTerminalSession.Transport {
+            override fun sendInput(data: ByteArray) {
+                sent.write(data)
+            }
+
+            override fun sendResize(columns: Int, rows: Int, widthPixels: Int, heightPixels: Int) {}
+
+            override fun close() {}
+        }
+        try {
+            session.resize(100, 30, 9, 18)
+            assertEquals("", sent.toString(Charsets.UTF_8.name()))
+
+            session.feedOutput("\u001b[?2048h".toByteArray(Charsets.UTF_8))
+            sent.reset()
+
+            session.resize(120, 40, 10, 20)
+            assertEquals("\u001b[48;40;120;800;1200t", sent.toString(Charsets.UTF_8.name()))
+
+            sent.reset()
+            session.feedOutput("\u001b[?2048l".toByteArray(Charsets.UTF_8))
+            session.resize(80, 24, 9, 18)
+            assertEquals("", sent.toString(Charsets.UTF_8.name()))
+        } finally {
+            session.close()
+        }
+    }
 }

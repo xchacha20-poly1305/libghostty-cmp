@@ -253,20 +253,25 @@ const natives = struct {
     }
 
     pub fn nativeResize(
-        _: *jni.Env,
+        env: *jni.Env,
         _: jni.Object,
         handle: i64,
         cols: jni.Int,
         rows: jni.Int,
         cell_width_px: jni.Int,
         cell_height_px: jni.Int,
-    ) void {
-        session(handle).resize(
-            std.math.cast(u16, cols) orelse return,
-            std.math.cast(u16, rows) orelse return,
-            std.math.cast(u32, cell_width_px) orelse return,
-            std.math.cast(u32, cell_height_px) orelse return,
-        ) catch |err| std.log.warn("resize failed: {t}", .{err});
+    ) jni.ByteArray {
+        const s = session(handle);
+        s.resize(
+            std.math.cast(u16, cols) orelse return null,
+            std.math.cast(u16, rows) orelse return null,
+            std.math.cast(u32, cell_width_px) orelse return null,
+            std.math.cast(u32, cell_height_px) orelse return null,
+        ) catch |err| {
+            std.log.warn("resize failed: {t}", .{err});
+            return null;
+        };
+        return optionalBytes(env, s.pty_out.items);
     }
 
     pub fn nativeTakeEventFlags(_: *jni.Env, _: jni.Object, handle: i64) jni.Int {

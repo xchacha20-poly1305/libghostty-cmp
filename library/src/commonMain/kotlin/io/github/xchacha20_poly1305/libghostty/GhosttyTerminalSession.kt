@@ -495,7 +495,10 @@ public class GhosttyTerminalSession(
         this.rows = rows
         this.cellWidthPixels = cellWidthPixels
         this.cellHeightPixels = cellHeightPixels
-        withHandle { GhosttyVt.nativeResize(it, columns, rows, cellWidthPixels, cellHeightPixels) }
+        val response = withHandle { GhosttyVt.nativeResize(it, columns, rows, cellWidthPixels, cellHeightPixels) }
+        if (response != null && response.isNotEmpty()) {
+            sendRawInput(response)
+        }
     }
 
     private fun scheduleTransportResize() {

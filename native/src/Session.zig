@@ -204,6 +204,7 @@ pub fn write(self: *Session, data: []const u8) void {
 }
 
 pub fn resize(self: *Session, cols: u16, rows: u16, cell_width_px: u32, cell_height_px: u32) !void {
+    self.pty_out.clearRetainingCapacity();
     self.cell_width_px = cell_width_px;
     self.cell_height_px = cell_height_px;
     try self.stream.handler.resize(.{

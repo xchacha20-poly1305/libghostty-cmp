@@ -118,7 +118,15 @@ export fn ghostty_call(op: i32, handle: usize, a: i32, b: i32, c: i32, d: i32, e
             s.write(data);
             return bytes(s.pty_out.items);
         },
-        .resize => s.resize(std.math.cast(u16, a) orelse return -1, std.math.cast(u16, b) orelse return -1, std.math.cast(u32, c) orelse return -1, std.math.cast(u32, d) orelse return -1) catch return -1,
+        .resize => {
+            s.resize(
+                std.math.cast(u16, a) orelse return -1,
+                std.math.cast(u16, b) orelse return -1,
+                std.math.cast(u32, c) orelse return -1,
+                std.math.cast(u32, d) orelse return -1,
+            ) catch return -1;
+            return bytes(s.pty_out.items);
+        },
         .take_events => {
             const flags = s.pending_events;
             s.pending_events = 0;

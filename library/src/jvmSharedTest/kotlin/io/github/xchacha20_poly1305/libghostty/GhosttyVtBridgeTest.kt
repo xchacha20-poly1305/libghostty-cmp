@@ -92,8 +92,17 @@ class GhosttyVtBridgeTest {
     @Test
     fun sizeReportNeedsCellSize() {
         assertNull(write("\u001b[14t"))
-        GhosttyVt.nativeResize(handle, 100, 30, 9, 18)
+        assertNull(GhosttyVt.nativeResize(handle, 100, 30, 9, 18))
         assertEquals("\u001b[4;540;900t", write("\u001b[14t"))
+    }
+
+    @Test
+    fun inBandSizeReportNeedsMode2048() {
+        assertNull(GhosttyVt.nativeResize(handle, 100, 30, 9, 18))
+        write("\u001b[?2048h")
+        assertEquals("\u001b[48;40;120;800;1200t", GhosttyVt.nativeResize(handle, 120, 40, 10, 20).text())
+        write("\u001b[?2048l")
+        assertNull(GhosttyVt.nativeResize(handle, 80, 24, 9, 18))
     }
 
     @Test

@@ -24,7 +24,7 @@ internal object GhosttyJni : GhosttyBackend {
 
     external override fun nativeWrite(handle: Long, data: ByteArray, offset: Int, length: Int): ByteArray?
 
-    external override fun nativeResize(handle: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int)
+    external override fun nativeResize(handle: Long, cols: Int, rows: Int, cellWidthPx: Int, cellHeightPx: Int): ByteArray?
 
     external override fun nativeTakeEventFlags(handle: Long): Int
 

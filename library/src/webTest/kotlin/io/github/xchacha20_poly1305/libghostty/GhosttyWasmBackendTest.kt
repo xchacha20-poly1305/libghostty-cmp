@@ -158,6 +158,34 @@ class GhosttyWasmBackendTest {
     }
 
     @Test
+    fun resizeForwardsInBandSizeReportWhenMode2048Enabled() = runTest {
+        ensureWasmLoaded()
+        val session = GhosttyTerminalSession()
+        val transport = RecordingTransport()
+        session.transport = transport
+        try {
+            session.resize(100, 30, 9, 18)
+            assertTrue(transport.inputs.isEmpty())
+
+            session.feedOutput("\u001b[?2048h".encodeToByteArray())
+            transport.inputs.clear()
+
+            session.resize(120, 40, 10, 20)
+            assertEquals(
+                listOf("\u001b[48;40;120;800;1200t"),
+                transport.inputs.map { it.decodeToString() },
+            )
+
+            transport.inputs.clear()
+            session.feedOutput("\u001b[?2048l".encodeToByteArray())
+            session.resize(80, 24, 9, 18)
+            assertTrue(transport.inputs.isEmpty())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
     fun keyEncodingAndPasteProtection() = runTest {
         ensureWasmLoaded()
         val session = GhosttyTerminalSession()
