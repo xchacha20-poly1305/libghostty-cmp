@@ -11,11 +11,11 @@ Multiplatform terminal, a theme catalog, and font handling.
 
 ```kotlin
 dependencies {
-    implementation("io.github.xchacha20-poly1305:libghostty:0.6.1")
+    implementation("io.github.xchacha20-poly1305:libghostty:0.6.2")
 
     // optional
-    implementation("io.github.xchacha20-poly1305:libghostty-extras:0.6.1")
-    implementation("io.github.xchacha20-poly1305:libghostty-compose:0.6.1")
+    implementation("io.github.xchacha20-poly1305:libghostty-extras:0.6.2")
+    implementation("io.github.xchacha20-poly1305:libghostty-compose:0.6.2")
 }
 ```
 
