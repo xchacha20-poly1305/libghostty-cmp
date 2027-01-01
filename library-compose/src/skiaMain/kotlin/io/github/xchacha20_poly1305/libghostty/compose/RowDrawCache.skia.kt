@@ -7,6 +7,9 @@ import org.jetbrains.skia.Picture
 import org.jetbrains.skia.PictureRecorder
 
 internal actual class RowPicture(private val picture: Picture) {
+    actual val isValid: Boolean
+        get() = !picture.isClosed
+
     actual fun draw(canvas: Canvas, top: Float) {
         val skia = canvas.skiaCanvas
         skia.save()

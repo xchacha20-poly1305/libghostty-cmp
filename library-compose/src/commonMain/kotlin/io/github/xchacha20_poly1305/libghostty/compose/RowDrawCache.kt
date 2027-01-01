@@ -9,6 +9,9 @@ import kotlin.math.max
  * `y = 0` and replayed at any viewport row's `top` offset.
  */
 internal expect class RowPicture {
+    /** Whether the platform still holds the recorded drawing commands. */
+    val isValid: Boolean
+
     fun draw(canvas: Canvas, top: Float)
     fun close()
 }
@@ -109,7 +112,7 @@ internal class RowDrawCache {
         val version = render.rowVersion(row)
         if (version != 0L && slot in slotVersions.indices && slotVersions[slot] == version) {
             val slotEntry = slotEntries[slot]
-            if (slotEntry != null) {
+            if (slotEntry != null && slotEntry.picture.isValid) {
                 // Keep active visible rows at the MRU end so scrolling other regions cannot evict them.
                 entries.remove(slotEntry.key)
                 entries[slotEntry.key] = slotEntry
@@ -126,7 +129,7 @@ internal class RowDrawCache {
 
         val existing = entries.remove(key)
         if (existing != null) {
-            if (existing.contentHash == contentHash) {
+            if (existing.contentHash == contentHash && existing.picture.isValid) {
                 entries[key] = existing
                 bindSlot(slot, version, existing)
                 hits++

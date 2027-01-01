@@ -32,7 +32,10 @@ test: ## Run desktop JVM tests (optional: TEST='*GhosttyVtBridgeTest')
 	$(GRADLEW) $(GRADLE_FLAGS) :library:desktopTest :library-extras:desktopTest $(if $(TEST),--tests '$(TEST)',)
 
 test-android: ## Run Android instrumented tests on a connected device/emulator
-	$(GRADLEW) $(GRADLE_FLAGS) :library:connectedAndroidDeviceTest :library-extras:connectedAndroidDeviceTest $(if $(TEST),--tests '$(TEST)',)
+	$(GRADLEW) $(GRADLE_FLAGS) \
+		:library:connectedAndroidDeviceTest \
+		:library-extras:connectedAndroidDeviceTest \
+		:library-compose:connectedAndroidDeviceTest $(if $(TEST),--tests '$(TEST)',)
 
 test-web-unit: ## Run JS and Wasm unit tests in Kotlin's built-in Playwright runner
 	$(GRADLEW) $(GRADLE_FLAGS) :library:jsBrowserTest :library:wasmJsBrowserTest $(if $(TEST),--tests '$(TEST)',)

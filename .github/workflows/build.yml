@@ -229,7 +229,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back none
           disable-animations: true
-          script: ./gradlew :library:connectedAndroidDeviceTest :library-extras:connectedAndroidDeviceTest
+          script: make test-android
 
   web-test:
     needs: native

@@ -8,6 +8,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.ceil
 
 internal actual class RowPicture(private val node: Any) {
+    // Android can discard a RenderNode's display list while its row is off-screen.
+    actual val isValid: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && AndroidRenderNodeApi.hasDisplayList(node)
+
     actual fun draw(canvas: Canvas, top: Float) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             AndroidRenderNodeApi.draw(canvas, node, top)
@@ -35,6 +39,8 @@ internal actual class RowPictureRecorder actual constructor() {
 
 @RequiresApi(Build.VERSION_CODES.Q)
 private object AndroidRenderNodeApi {
+    fun hasDisplayList(node: Any): Boolean = (node as RenderNode).hasDisplayList()
+
     fun record(width: Float, height: Float, draw: (Canvas) -> Unit): RowPicture {
         val node = RenderNode("GhosttyRow")
         val w = ceil(width).toInt().coerceAtLeast(1)

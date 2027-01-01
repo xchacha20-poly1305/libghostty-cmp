@@ -9,6 +9,7 @@ kotlinxBrowser = "0.6.1"
 compose = "1.13.0"
 pty4j = "0.14.0"
 activityCompose = "1.13.1"
+androidxComposeTest = "1.13.1"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 # The R8 release AGP bundles; :shrink-check runs it standalone.
@@ -27,6 +28,8 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-compose-ui-test = { module = "androidx.compose.ui:ui-test", version.ref = "androidxComposeTest" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidxComposeTest" }
 pty4j = { module = "org.jetbrains.pty4j:pty4j", version.ref = "pty4j" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }

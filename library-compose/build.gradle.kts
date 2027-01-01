@@ -22,6 +22,11 @@ kotlin {
         androidResources {
             enable = true
         }
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
     jvm("desktop")
     js {
@@ -72,6 +77,12 @@ kotlin {
         named("desktopTest").dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+        }
+        named("androidDeviceTest").dependencies {
+            implementation(libs.androidx.test.runner)
+            implementation(libs.androidx.test.ext.junit)
+            implementation(libs.androidx.compose.ui.test)
+            runtimeOnly(libs.androidx.compose.ui.test.manifest)
         }
     }
 }
