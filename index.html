@@ -44,7 +44,7 @@
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
         <div class="library-version" id="library-version">
-0.6.1        </div>
+0.6.2-SNAPSHOT        </div>
         <div class="navigation-controls">
             <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button"
                     type="button">Switch theme
@@ -84,42 +84,123 @@
   <div class="cover ">
     <div class="cover ">
       <h1 class="">libghostty-cmp</h1>
-      <p class="paragraph">Use the Ghostty terminal emulator in an Android, desktop JVM, or browser application. This API reference follows the <code class="lang-kotlin">cmp</code> branch.</p>
-      <p class="paragraph"><strong>The API is unstable and may change in future releases.</strong> Updates may require changes to your application.</p>
+      <p class="paragraph">Kotlin Multiplatform bindings for <a href="https://github.com/ghostty-org/ghostty/tree/main/src/lib">libghostty-vt</a> on Android, the desktop JVM (Linux, macOS and Windows on x86_64 and aarch64), and browser WebAssembly: terminal sessions, a Compose Multiplatform terminal, a theme catalog, and font handling.</p>
+      <p class="paragraph"><strong>The API is unstable and may change in future releases.</strong> See the <a href="https://xchacha20-poly1305.github.io/libghostty-cmp/">API reference and quick start</a>.</p>
+      <h2 class="">Quick start</h2>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">dependencies {<br>    implementation(&quot;io.github.xchacha20-poly1305:libghostty:0.6.1&quot;)<br><br>    // optional<br>    implementation(&quot;io.github.xchacha20-poly1305:libghostty-extras:0.6.1&quot;)<br>    implementation(&quot;io.github.xchacha20-poly1305:libghostty-compose:0.6.1&quot;)<br>}</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">val session = GhosttyTerminalSession()<br>session.transport = myPty            // sends input and window size to the program<br>// on the thread that reads the program's output:<br>session.feedOutput(bytes, 0, count)<br><br>// in Compose<br>val state = rememberGhosttyTerminalState()<br>Box(Modifier.fillMaxSize()) {<br>    GhosttyTerminal(session, Modifier.fillMaxSize(), state = state)<br>    // optional widgets; each uses only the public state, so any of them can be replaced by your own<br>    GhosttyScrollIndicator(state, Modifier.align(Alignment.CenterEnd))<br>    GhosttyJumpToBottomButton(state, Modifier.align(Alignment.BottomEnd).padding(16.dp))<br>}<br>GhosttyExtraKeysBar(state)          // keys a software keyboard lacks, with sticky Ctrl and Alt<br>GhosttyDialogs(state)</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">Paste protection follows the current terminal mode. By default, line breaks require confirmation outside bracketed paste, and the bracketed paste end marker always requires confirmation. Set <code class="lang-kotlin">state.pasteProtection</code> to <code class="lang-kotlin">GhosttyTerminalSession.PasteProtection.STRICT</code> to confirm line breaks in either mode, or to <code class="lang-kotlin">DISABLED</code> to skip confirmation.</p>
+      <p class="paragraph">To supply your own paste confirmation dialog, pass a composable to <code class="lang-kotlin">GhosttyDialogs</code>:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">GhosttyDialogs(state) { text, confirm, dismiss -&gt;<br>    MyPasteDialog(text = text, onConfirm = confirm, onDismissRequest = dismiss)<br>}</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">Without Compose, call <code class="lang-kotlin">session.paste(text)</code>. If it returns <code class="lang-kotlin">PasteResult.NeedsConfirmation</code>, show its <code class="lang-kotlin">text</code> and call <code class="lang-kotlin">confirm()</code> or <code class="lang-kotlin">cancel()</code> on that result. Confirmation encodes the original text using the terminal mode in effect when the user confirms.</p>
+      <p class="paragraph">Set <code class="lang-kotlin">state.linkHoverUnderlineEnabled = true</code> to underline the link under the mouse while Ctrl or Command is held (default: <code class="lang-kotlin">false</code>). This applies to OSC 8 hyperlinks and detected URLs; <code class="lang-kotlin">urlDetectionEnabled</code> controls plain-text URL detection independently. Link clicks keep their existing behavior.</p>
+      <h2 class="">Platforms</h2>
+      <div class="table--container">
+        <table>
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Architectures</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Android</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">arm64-v8a</code>, <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">armeabi-v7a</code>, <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">x86_64</code>, <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">x86</code></td>
+              <td>API 21+ for <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty</code> and <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty-extras</code>; API 24+ for <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty-compose</code> and the Android demo</td>
+            </tr>
+            <tr>
+              <td>Desktop JVM</td>
+              <td>x86_64 and aarch64 on Linux, macOS, and Windows</td>
+              <td>Java 17+. Linux needs glibc 2.17 or newer. macOS 11 or newer</td>
+            </tr>
+            <tr>
+              <td>Browser (Kotlin/Wasm)</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">wasmJs</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty</code> and <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty-compose</code>. WebGL 2 and WasmGC: Chrome 119+, Firefox 120+, or Safari 18.2+</td>
+            </tr>
+            <tr>
+              <td>Browser (Kotlin/JS)</td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">js</code></td>
+              <td><code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty</code> and <code class="org.jetbrains.dokka.pages.commenttable@274e7de8 lang-kotlin">libghostty-compose</code>. WebGL 2 and WebAssembly for Ghostty/Skiko; the Kotlin application compiles to JavaScript</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="paragraph"><code class="lang-kotlin">libghostty-extras</code> (themes, terminfo, fonts) is Android and desktop JVM only.</p>
+      <p class="paragraph">GitHub Releases attach runnable demos: an Android APK, separate Kotlin/JS and Kotlin/Wasm offline web ZIPs, and desktop uber jars for the three CI hosts (<code class="lang-kotlin">linux-x64</code>, <code class="lang-kotlin">macos-arm64</code>, <code class="lang-kotlin">windows-x64</code>). The published JNI library includes natives for every desktop OS and architecture in the table.</p>
+      <h2 class="">Desktop demo</h2>
+      <p class="paragraph">Download a demo uber jar from <a href="https://github.com/xchacha20-poly1305/libghostty-cmp/releases">GitHub Releases</a>. Choose the jar matching your operating system and CPU architecture (for example, <code class="lang-kotlin">linux-x64</code>, <code class="lang-kotlin">macos-arm64</code>, or <code class="lang-kotlin">windows-x64</code> in the filename). Each release includes builds for the three CI runner platforms.</p>
+      <p class="paragraph">Install Java 17 or newer with desktop support, then run the downloaded jar from a terminal:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-sh" theme="idea">java -jar demo-desktop-linux-x64-&lt;version&gt;.jar</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">Replace the filename with the jar you downloaded. The jar includes the application dependencies and native libraries; Java must be installed separately. It opens a terminal window running your <code class="lang-kotlin">$SHELL</code>, falling back to <code class="lang-kotlin">/bin/sh</code> on Linux/macOS or <code class="lang-kotlin">cmd.exe</code> on Windows.</p>
+      <p class="paragraph">To run from source:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-sh" theme="idea">./gradlew :demo-desktop:run</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">Every push to <code class="lang-kotlin">cmp</code> publishes the <code class="lang-kotlin">-SNAPSHOT</code> version to <code class="lang-kotlin">https://central.sonatype.com/repository/maven-snapshots/</code>.</p>
+      <h2 class="">Browser / Kotlin JS and Wasm</h2>
+      <p class="paragraph"><code class="lang-kotlin">libghostty</code> and <code class="lang-kotlin">libghostty-compose</code> publish <code class="lang-kotlin">js</code> and <code class="lang-kotlin">wasmJs</code> artifacts. The extras module's filesystem, terminfo installation and JVM resource APIs remain Android/JVM-only.</p>
+      <p class="paragraph">Try the <a href="https://xchacha20-poly1305.github.io/libghostty-cmp/demo/wasm/">Kotlin/Wasm demo</a>. It runs a real BusyBox/Linux shell in the browser via <a href="https://github.com/pithings/unkernel"><code class="lang-kotlin">unkernel</code></a> (1-CPU UP mode, no COOP/COEP headers required). CJK and emoji fonts download from Google Fonts and jsDelivr when the browser is online. The chrome is Compose Multiplatform. Language defaults to the browser's locale (Chinese or English) and falls back to English; appearance defaults to the system color scheme and can be set to light or dark. The terminal uses Ghostty's bundled <strong>Adwaita</strong> / <strong>Adwaita Dark</strong> palettes. The example button displays text, Unicode, emoji, ANSI styles, and true-color gradients. <code class="lang-kotlin">echo</code> preserves backslashes by default. <code class="lang-kotlin">echo -e</code> interprets <code class="lang-kotlin">\e</code>, <code class="lang-kotlin">\xHH</code>, <code class="lang-kotlin">\n</code>, <code class="lang-kotlin">\r</code>, <code class="lang-kotlin">\t</code>, <code class="lang-kotlin">\b</code>, and <code class="lang-kotlin">\\</code>; <code class="lang-kotlin">-n</code> suppresses its final newline. For example:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-sh" theme="idea">echo -e &quot;\e[31mRed text\e[0m&quot;<br>echo -e &quot;12345\rABC&quot;<br>cat 你好.txt</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">The browser backend shares the Zig session and packed snapshot format with JNI. Rendering uses the existing Compose terminal component and Skia glyph shaping. Call the asynchronous loader before constructing any terminal session:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-kotlin" theme="idea">GhosttyWebAssembly.load(&quot;ghostty-vt.wasm&quot;)<br>val session = GhosttyTerminalSession()<br>// Supply your own Transport (for example, a WebSocket transport or an in-memory shell).</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <p class="paragraph">Alternatively, <code class="lang-kotlin">GhosttyWebAssembly.initialize(bytes)</code> accepts cached/embedded binary bytes. The JS and Wasm variants are published in a Kotlin Archive (<code class="lang-kotlin">.kar.xz</code>). Use Kotlin <code class="lang-kotlin">2.5.0</code> or newer for browser builds. Both variants share one downloadable engine at <code class="lang-kotlin">io.github.xchacha20-poly1305:libghostty:&lt;version&gt;:ghostty-vt@wasm</code>. Bundle it with the matching library version as <code class="lang-kotlin">ghostty-vt.wasm</code>, or pass its URL to <code class="lang-kotlin">load()</code>. The demo uses the project's <code class="lang-kotlin">ghosttyWasmBinary</code> Gradle configuration to access the same engine.</p>
+      <p class="paragraph">Browser sessions run on the browser event loop. Keyboard encoding, text/IME input, ANSI colors, scrollback, selection, clipboard actions, resizing and OSC 8 links are supported. Kitty graphics, system notifications, local file access, Node and WASI are not supported by this browser target. <code class="lang-kotlin">GhosttyBrowserClipboard</code> denies program reads and asks before OSC 52 writes; its constructor allows applications to supply a write-approval policy. User copy actions and ordinary browser paste events are separate from program clipboard access. Clipboard APIs may require permission; browser paste events work without an asynchronous clipboard read. <code class="lang-kotlin">GhosttyClipboard.readText(callback)</code> also lets hosts complete explicit paste requests asynchronously; synchronous hosts keep their existing behavior.</p>
+      <p class="paragraph">The demo requires WebGL 2, WebAssembly, WasmGC, and WebAssembly JSPI (Chrome/Edge 137+, Firefox 153+, or Safari 27+) for Ghostty, Skiko, Compose Multiplatform Wasm, and the embedded Linux shell (<a href="https://github.com/pithings/unkernel"><code class="lang-kotlin">unkernel</code></a>). Automated browser checks cover Chromium, Firefox and WebKit; real mobile keyboards and Safari on Apple hardware need manual validation. The demo bundles a Latin subset of Noto Sans Mono CJK SC (OFL). CJK and emoji faces are fetched at runtime from Google Fonts and jsDelivr; chrome text also uses Compose Multiplatform's on-demand Noto fallback. Without a network the terminal keeps the bundled Latin face. Other scripts may still need extra fonts; a library consumer controls its font family.</p>
+      <p class="paragraph">Build from source:</p>
+      <div class="sample-container">
+        <pre><code class="block lang-sh" theme="idea">./gradlew :demo-web:wasmJsBrowserDevelopmentRun      # Kotlin/Wasm development server<br>make demo-web                                       # assemble Pages with the Wasm demo<br>cd demo-web/browser-tests<br>npm ci<br>npx playwright install --with-deps chromium firefox webkit<br>npm test                                            # tests the HTTP Pages site and Wasm demo</code></pre>
+<span class="copy-tooltip">
+          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
+<span class="copy-icon"></span></span></div>
+      <h2 class="">Documentation and GitHub Pages</h2>
       <ul>
         <li>
-          <p class="paragraph"><a href="demo/wasm/">Kotlin/Wasm demo</a></p>
+          <p class="paragraph"><code class="lang-kotlin">make docs</code> generates the aggregated English API reference in <code class="lang-kotlin">build/dokka/html/</code>.</p>
+        </li>
+        <li>
+          <p class="paragraph"><code class="lang-kotlin">make pages</code> assembles the documentation and the two online demos in <code class="lang-kotlin">demo-web/build/pages/</code>.</p>
         </li>
       </ul>
-      <h2 class="">Quick start</h2>
-      <h3 class="">Install from Maven Central</h3>
-      <p class="paragraph">Add <code class="lang-kotlin">mavenCentral()</code> to your Gradle repositories. These coordinates use the published version <code class="lang-kotlin">0.6.0</code>. In a Kotlin Multiplatform project, add each dependency to a source set whose targets the library supports.</p>
+      <p class="paragraph">To preview the documentation with its sidebar and search, serve the generated files over HTTP and open <a href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a>.</p>
       <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">dependencies {<br>    implementation(&quot;io.github.xchacha20-poly1305:libghostty:0.6.1&quot;)<br>    // Optional Compose Multiplatform UI<br>    implementation(&quot;io.github.xchacha20-poly1305:libghostty-compose:0.6.1&quot;)<br>    // Optional themes, terminfo, and font utilities on Android and desktop JVM<br>    implementation(&quot;io.github.xchacha20-poly1305:libghostty-extras:0.6.1&quot;)<br>}</code></pre>
+        <pre><code class="block lang-sh" theme="idea">python3 -m http.server 8000 --bind 127.0.0.1 --directory build/dokka/html</code></pre>
 <span class="copy-tooltip">
           <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
 <span class="copy-icon"></span></span></div>
-      <h3 class="">Feed output to a terminal session</h3>
-      <p class="paragraph">Call this example from the main thread on Android or desktop JVM. It feeds a line of green text, reads the visible terminal text, and closes the session. For an interactive terminal, connect a <code class="lang-kotlin">GhosttyTerminalSession.Transport</code> to your process or connection. The transport receives keyboard input and resize events. Send the process output back with <code class="lang-kotlin">feedOutput</code>.</p>
-      <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">import io.github.xchacha20_poly1305.libghostty.GhosttyTerminalSession<br><br>fun printTerminalOutput() {<br>    val session = GhosttyTerminalSession()<br>    try {<br>        session.feedOutput(&quot;\u001B[32mHello, terminal!\u001B[0m\r\n&quot;.encodeToByteArray())<br>        println(session.screenText())<br>    } finally {<br>        session.close()<br>    }<br>}</code></pre>
-<span class="copy-tooltip">
-          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
-<span class="copy-icon"></span></span></div>
-      <h3 class="">Render the terminal with Compose</h3>
-      <p class="paragraph">Pass a live session to the terminal composable and give it space in the layout. Keep the session open while the UI uses it, then close it when its owner is disposed.</p>
-      <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">import androidx.compose.foundation.layout.fillMaxSize<br>import androidx.compose.runtime.Composable<br>import androidx.compose.ui.Modifier<br>import io.github.xchacha20_poly1305.libghostty.GhosttyTerminalSession<br>import io.github.xchacha20_poly1305.libghostty.compose.GhosttyTerminal<br><br>@Composable<br>fun TerminalPane(session: GhosttyTerminalSession) {<br>    GhosttyTerminal(session, Modifier.fillMaxSize())<br>}</code></pre>
-<span class="copy-tooltip">
-          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
-<span class="copy-icon"></span></span></div>
-      <h3 class="">Initialize the browser backend</h3>
-      <p class="paragraph">The browser variants are published in a Kotlin Archive (<code class="lang-kotlin">.kar.xz</code>). Use Kotlin <code class="lang-kotlin">2.5.0</code> or newer for Kotlin/JS and Kotlin/Wasm builds. Both variants use the same Ghostty WebAssembly engine, published at <code class="lang-kotlin">io.github.xchacha20-poly1305:libghostty:&lt;version&gt;:ghostty-vt@wasm</code>. Serve the matching binary as <code class="lang-kotlin">ghostty-vt.wasm</code> or pass its URL to the loader. Await the loader in a coroutine before creating the first session.</p>
-      <div class="sample-container">
-        <pre><code class="block lang-kotlin" theme="idea">import io.github.xchacha20_poly1305.libghostty.GhosttyTerminalSession<br>import io.github.xchacha20_poly1305.libghostty.GhosttyWebAssembly<br><br>suspend fun createBrowserTerminal(): GhosttyTerminalSession {<br>    GhosttyWebAssembly.load(&quot;ghostty-vt.wasm&quot;)<br>    return GhosttyTerminalSession()<br>}</code></pre>
-<span class="copy-tooltip">
-          <div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div>
-<span class="copy-icon"></span></span></div>
+      <p class="paragraph">To try the demo links locally, run <code class="lang-kotlin">make pages</code> and serve <code class="lang-kotlin">demo-web/build/pages/</code>.</p>
+      <p class="paragraph">The Pages workflow verifies the site and both demos in Chromium, Firefox and WebKit. For <code class="lang-kotlin">cmp</code> builds it mirrors the tested site to the <code class="lang-kotlin">gh-pages</code> branch and deploys the same artifact through GitHub Actions.</p>
+      <p class="paragraph">Local browser checks save reports, screenshots and failure traces under <code class="lang-kotlin">demo-web/browser-tests/</code>. Playwright serves the Pages site at <code class="lang-kotlin">http://127.0.0.1:4173/pages/</code> by default. To test an already hosted site, set <code class="lang-kotlin">GHOSTTY_PAGES_URL</code> to its homepage URL.</p>
+      <h2 class="">License</h2>
+      <p class="paragraph">MIT for the library modules (<code class="lang-kotlin">:library</code>, <code class="lang-kotlin">:library-extras</code>, <code class="lang-kotlin">:library-compose</code>). The bundled monospace face (<code class="lang-kotlin">DejaVu Sans Mono</code>) is distributed under the DejaVu Fonts license; see <code class="lang-kotlin">demo-web/src/wasmJsMain/resources/fonts/LICENSE-DejaVu.txt</code>. The unpublished <code class="lang-kotlin">:demo-web</code> site bundles <code class="lang-kotlin">unkernel.wasm</code> (Linux 7.3.8 + BusyBox 1.37.0) under GPL-2.0-only; see <a href="https://github.com/xchacha20-poly1305/libghostty-cmp/blob/cmp/demo-web/LICENSE">demo-web/LICENSE</a>.</p>
     </div>
     <h2 class="">All modules:</h2>
     <div class="table"><a data-name="-1039898362%2FMain%2F0" anchor-label="libghostty" id="-1039898362%2FMain%2F0" data-filterable-set=""></a>
@@ -167,7 +248,7 @@
                     <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
                         Dokka
                     </a>
-                    <div>© 2026 Copyright</div>
+                    <div>© 2027 Copyright</div>
                 </div>
             </div>
         </div>
