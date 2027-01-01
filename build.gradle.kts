@@ -29,7 +29,7 @@ dokka {
     moduleName.set("libghostty-cmp")
     moduleVersion.set(providers.gradleProperty("VERSION_NAME"))
     dokkaPublications.html {
-        includes.from("docs/quick-start.md")
+        includes.from("README.md")
     }
 }
 

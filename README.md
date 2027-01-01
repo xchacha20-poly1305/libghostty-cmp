@@ -7,6 +7,8 @@ Multiplatform terminal, a theme catalog, and font handling.
 
 **The API is unstable and may change in future releases.** See the [API reference and quick start](https://xchacha20-poly1305.github.io/libghostty-cmp/).
 
+## Quick start
+
 ```kotlin
 dependencies {
     implementation("io.github.xchacha20-poly1305:libghostty:0.6.1")
@@ -183,4 +185,4 @@ already hosted site, set `GHOSTTY_PAGES_URL` to its homepage URL.
 
 ## License
 
-MIT for the library modules (`:library`, `:library-extras`, `:library-compose`). The bundled monospace face (`DejaVu Sans Mono`) is distributed under the DejaVu Fonts license; see `demo-web/src/wasmJsMain/resources/fonts/LICENSE-DejaVu.txt`. The unpublished `:demo-web` site bundles `unkernel.wasm` (Linux 7.3.8 + BusyBox 1.37.0) under GPL-2.0-only; see [demo-web/LICENSE](demo-web/LICENSE).
+MIT for the library modules (`:library`, `:library-extras`, `:library-compose`). The bundled monospace face (`DejaVu Sans Mono`) is distributed under the DejaVu Fonts license; see `demo-web/src/wasmJsMain/resources/fonts/LICENSE-DejaVu.txt`. The unpublished `:demo-web` site bundles `unkernel.wasm` (Linux 7.3.8 + BusyBox 1.37.0) under GPL-2.0-only; see [demo-web/LICENSE](https://github.com/xchacha20-poly1305/libghostty-cmp/blob/cmp/demo-web/LICENSE).
